@@ -1,10 +1,21 @@
 export const projectGroups = {
   "harness": [
     [
+      "通用 Agent Harness",
+      [
+        "deepseek-harness",
+        "goose"
+      ]
+    ],
+    [
       "编码 Agent",
       [
         "codex",
-        "opencode"
+        "opencode",
+        "gemini-cli",
+        "cline",
+        "pi",
+        "qwen-code"
       ]
     ],
     [
@@ -27,7 +38,8 @@ export const projectGroups = {
       "回归与指标评测",
       [
         "promptfoo",
-        "deepeval"
+        "deepeval",
+        "ragas"
       ]
     ]
   ],
@@ -36,7 +48,8 @@ export const projectGroups = {
       "服务器推理",
       [
         "vllm",
-        "sglang"
+        "sglang",
+        "tensorrt-llm"
       ]
     ],
     [

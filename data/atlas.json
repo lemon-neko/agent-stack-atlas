@@ -1941,6 +1941,987 @@
         ],
         "sha": "3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca"
       }
+    },
+    {
+      "module": "harness",
+      "id": "deepseek-harness",
+      "name": "DeepSeek Harness",
+      "role": "通用 Agent Harness",
+      "repo": "https://github.com/deepseek-ai/deepseek-harness",
+      "doc": "https://www.deepseek.com/harness/",
+      "docLabel": "官方文档",
+      "summary": "DeepSeek 官方的通用 Agent Harness，基于 Cordis 组合模型、工具、会话和运行入口。",
+      "flow": [
+        "CLI 与 Profile",
+        "Cordis 插件树",
+        "模型与工具循环",
+        "会话事件"
+      ],
+      "highlights": [
+        [
+          "按 Profile 装配",
+          "Web、headless、SDK 和 ACP 使用各自的 Profile，由配置决定加载的 Bundle 与覆盖层。"
+        ],
+        [
+          "会话事件记录运行",
+          "Turn、Step、模型消息和工具结果进入会话日志。工具运行还可以向下一步提供上下文。"
+        ]
+      ],
+      "fit": "研究如何以插件组合多种 Agent 入口，或替换独立的模型、工具和会话服务。",
+      "tradeoff": "处于开发者预览，插件需适配 Cordis 生命周期和项目的配置约定。",
+      "tags": [
+        "TypeScript",
+        "Cordis",
+        "插件",
+        "事件日志",
+        "DSH",
+        "深度求索"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "apps/cli/src/bin.ts",
+          "apps/cli/src/profile-boot.ts",
+          "packages/core/agent-loop/src/agent.ts",
+          "packages/core/tools/src/index.ts",
+          "packages/core/session/src/index.ts",
+          "packages/core/agent-loop/src/index.ts",
+          "packages/boot/app-boot/src/index.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "entry",
+            "."
+          ],
+          [
+            ".",
+            "profile",
+            "."
+          ],
+          [
+            ".",
+            "turn",
+            "."
+          ],
+          [
+            ".",
+            "model",
+            "."
+          ],
+          [
+            "tools",
+            "stop",
+            "."
+          ],
+          [
+            ".",
+            "session",
+            "."
+          ]
+        ],
+        "nodes": {
+          "entry": [
+            "dsh CLI",
+            "解析参数并选择 Profile",
+            0,
+            26,
+            49
+          ],
+          "profile": [
+            "Profile 启动",
+            "计算叠加配置并启动插件",
+            1,
+            325,
+            349
+          ],
+          "turn": [
+            "ReactLoopAgent",
+            "开启 Turn 并领取 Step 输入",
+            2,
+            318,
+            356
+          ],
+          "model": [
+            "模型流",
+            "消费选定模型的响应流",
+            2,
+            466,
+            483
+          ],
+          "tools": [
+            "ToolsService",
+            "通过作用域内的工具层执行批次",
+            3,
+            506,
+            526
+          ],
+          "stop": [
+            "完成判断",
+            "检查是否还有工具工作",
+            2,
+            565,
+            578
+          ],
+          "session": [
+            "Session 事件",
+            "追加并通知会话订阅者",
+            4,
+            557,
+            606
+          ]
+        },
+        "edges": [
+          "entry>profile",
+          "profile>turn",
+          "turn>model",
+          "model>tools:L",
+          "model>stop",
+          "tools>turn:L",
+          "stop>session",
+          "turn>session:A"
+        ],
+        "note": "会话在运行期间持续接收事件。工具分支交回 Step 结果及附加上下文，由 Turn 驱动后续工作。",
+        "extra": [
+          [
+            "安装默认 Loop 后创建 Agent",
+            5,
+            727,
+            762
+          ],
+          [
+            "Cordis 启动实现",
+            6,
+            1270,
+            1303
+          ]
+        ],
+        "sha": "841f76d3c51966375ebed9b25512ebce4ac02079"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "goose",
+      "name": "Goose",
+      "role": "通用 Agent Harness",
+      "repo": "https://github.com/aaif-goose/goose",
+      "doc": "https://goose-docs.ai/",
+      "docLabel": "官方文档",
+      "summary": "Rust 通用 Agent，将模型、工具扩展和会话持久化接到可组合的运行层。",
+      "flow": [
+        "CLI 会话",
+        "运行状态机",
+        "模型与扩展",
+        "SQLite 会话"
+      ],
+      "highlights": [
+        [
+          "可组合操作",
+          "OI Kit 的循环逐步读取会话、驱动运行并提交 Effects，Goose 负责组装应用操作。"
+        ],
+        [
+          "扩展工具接口",
+          "统一的工具访问接口连接工具发现和执行，可接入 MCP 扩展。"
+        ]
+      ],
+      "fit": "研究可组合的 Rust Agent、扩展边界与会话持久化。",
+      "tradeoff": "扩展和修改需要辨清 Goose 应用层与 OI Kit 运行层的职责。",
+      "tags": [
+        "Rust",
+        "MCP",
+        "状态机",
+        "SQLite"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "crates/goose-cli/src/session/mod.rs",
+          "crates/oi-kit-agent/src/machine.rs",
+          "crates/goose/src/agents/reply_parts.rs",
+          "crates/goose/src/agents/tool_execution.rs",
+          "crates/goose/src/session/session_manager.rs"
+        ],
+        "rows": [
+          [
+            ".",
+            "cli",
+            "."
+          ],
+          [
+            ".",
+            "machine",
+            "."
+          ],
+          [
+            "model",
+            ".",
+            "tools"
+          ],
+          [
+            ".",
+            "state",
+            "."
+          ]
+        ],
+        "nodes": {
+          "cli": [
+            "CLI Session",
+            "把用户消息送入响应流",
+            0,
+            1359,
+            1393
+          ],
+          "machine": [
+            "Agent Machine",
+            "读会话、运行一步并提交 Effects",
+            1,
+            248,
+            263
+          ],
+          "model": [
+            "Provider Stream",
+            "调用模型 Provider 的流接口",
+            2,
+            272,
+            311
+          ],
+          "tools": [
+            "Extension Tools",
+            "从扩展查找并调用工具",
+            3,
+            113,
+            137
+          ],
+          "state": [
+            "Session Manager",
+            "持久化会话消息",
+            4,
+            516,
+            539
+          ]
+        },
+        "edges": [
+          "cli>machine",
+          "machine>model:L",
+          "machine>tools:R",
+          "model>state:A",
+          "tools>state:A",
+          "state>machine:R"
+        ],
+        "note": "图中展示 CLI、运行状态机与两种运行操作。状态机在进入下一步时重新读取会话，取消或让出控制权时结束当前运行。",
+        "sha": "52b3d71647a196cfc6148759ae94505f42720f76"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "role": "编码 Agent",
+      "repo": "https://github.com/google-gemini/gemini-cli",
+      "doc": "https://geminicli.com/docs/",
+      "docLabel": "官方文档",
+      "summary": "Google 的开源终端 Agent，将模型流与工具调度接入终端交互。",
+      "flow": [
+        "CLI 输入",
+        "GeminiClient",
+        "Turn 事件",
+        "Scheduler"
+      ],
+      "highlights": [
+        [
+          "UI 与核心分工",
+          "CLI Hook 提交查询和消费事件，Core 按 Turn 组织模型流。"
+        ],
+        [
+          "统一调度",
+          "模型工具调用变成结构化请求，Scheduler 管理执行状态和生命周期。"
+        ]
+      ],
+      "fit": "研究终端界面怎样承载模型流、工具请求和审批。",
+      "tradeoff": "模型服务的认证和配额依所选部署方式而定。",
+      "tags": [
+        "TypeScript",
+        "Google",
+        "终端",
+        "工具调度"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "packages/cli/src/ui/hooks/useGeminiStream.ts",
+          "packages/core/src/core/client.ts",
+          "packages/core/src/core/turn.ts",
+          "packages/core/src/scheduler/scheduler.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "input",
+            "."
+          ],
+          [
+            ".",
+            "client",
+            "."
+          ],
+          [
+            ".",
+            "turn",
+            "."
+          ],
+          [
+            "text",
+            ".",
+            "tools"
+          ]
+        ],
+        "nodes": {
+          "input": [
+            "CLI Hook",
+            "把输入交给 GeminiClient",
+            0,
+            1938,
+            1970
+          ],
+          "client": [
+            "GeminiClient",
+            "运行模型回合",
+            1,
+            838,
+            870
+          ],
+          "turn": [
+            "Turn",
+            "从模型流提取会话事件",
+            2,
+            270,
+            302
+          ],
+          "text": [
+            "流事件消费",
+            "UI 处理返回的事件流",
+            0,
+            1948,
+            1970
+          ],
+          "tools": [
+            "Scheduler",
+            "接收并调度工具请求",
+            3,
+            263,
+            291
+          ]
+        },
+        "edges": [
+          "input>client",
+          "client>turn",
+          "turn>text:L",
+          "turn>tools:R",
+          "tools>input:R"
+        ],
+        "note": "模型文本和工具请求由 CLI Hook 消费。工具结果通过 CLI 的提交流程回到模型。",
+        "extra": [
+          [
+            "构造工具调用事件",
+            2,
+            514,
+            527
+          ],
+          [
+            "UI 调度工具请求",
+            0,
+            1788,
+            1804
+          ]
+        ],
+        "sha": "d2d10b90a3213704c77c31b58cbb5669cfdadecd"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "cline",
+      "name": "Cline",
+      "role": "编码 Agent",
+      "repo": "https://github.com/cline/cline",
+      "doc": "https://docs.cline.bot/cline-overview",
+      "docLabel": "官方文档",
+      "summary": "覆盖终端与 IDE 的编码 Agent，客户端通过 SDK 连接会话和执行宿主。",
+      "flow": [
+        "客户端任务",
+        "ClineCore",
+        "Runtime Host",
+        "订阅与持久化"
+      ],
+      "highlights": [
+        [
+          "共享会话接口",
+          "ClineCore 委托 Runtime Host 启动会话，并提供事件订阅接口。"
+        ],
+        [
+          "输入按状态交付",
+          "本地宿主可在 Agent 繁忙时排队或插入引导，也可直接发起新轮次。"
+        ]
+      ],
+      "fit": "研究 IDE 和 CLI 共享 Agent SDK 时如何组织会话与 UI。",
+      "tradeoff": "客户端适配、会话执行和持久化分布于不同包，读源码需要先定位运行宿主。",
+      "tags": [
+        "TypeScript",
+        "VS Code",
+        "SDK",
+        "Runtime Host"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "apps/vscode/src/sdk/SdkController.ts",
+          "sdk/packages/core/src/ClineCore.ts",
+          "sdk/packages/core/src/runtime/host/local-runtime-host.ts",
+          "sdk/packages/core/src/session/services/session-service.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "entry",
+            "."
+          ],
+          [
+            ".",
+            "sdk",
+            "."
+          ],
+          [
+            ".",
+            "host",
+            "."
+          ],
+          [
+            "events",
+            ".",
+            "session"
+          ]
+        ],
+        "nodes": {
+          "entry": [
+            "VS Code SDK Controller",
+            "把 IDE 任务交给启动协调器",
+            0,
+            1543,
+            1571
+          ],
+          "sdk": [
+            "ClineCore",
+            "委托宿主启动会话",
+            1,
+            289,
+            322
+          ],
+          "host": [
+            "LocalRuntimeHost",
+            "接收会话输入并选择交付方式",
+            2,
+            1270,
+            1316
+          ],
+          "events": [
+            "CoreSessionEvent",
+            "客户端订阅宿主事件",
+            1,
+            641,
+            646
+          ],
+          "session": [
+            "Session Service",
+            "将会话接入统一持久化",
+            3,
+            270,
+            300
+          ]
+        },
+        "edges": [
+          "entry>sdk",
+          "sdk>host",
+          "sdk>events:A",
+          "host>session:A"
+        ],
+        "note": "图中展示本地 SDK 边界。IDE 适配层把用户交互交给 SDK，客户端通过事件订阅跟踪宿主执行。",
+        "sha": "fa6a3452b84b64cf6b04c59aebdb42f1386c540a"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "pi",
+      "name": "Pi Coding Agent",
+      "role": "编码 Agent",
+      "repo": "https://github.com/earendil-works/pi",
+      "doc": "https://pi.dev/",
+      "docLabel": "官方文档",
+      "summary": "以小型核心组成编码 Agent，分离会话、Agent Loop 和模型适配。",
+      "flow": [
+        "AgentSession",
+        "Agent Loop",
+        "流式模型与工具",
+        "JSONL 会话"
+      ],
+      "highlights": [
+        [
+          "循环独立",
+          "Agent Loop 负责模型流、工具结果和下一轮。AgentSession 负责编码交互与会话状态。"
+        ],
+        [
+          "工具失败有明确分支",
+          "工具结果写回消息。若模型输出被截断，循环拒绝执行可能缺少参数的工具调用。"
+        ]
+      ],
+      "fit": "阅读较小的 Agent Loop，或借鉴上下文与会话边界。",
+      "tradeoff": "团队协作和企业级治理需要在基础循环之外集成。",
+      "tags": [
+        "TypeScript",
+        "Agent Loop",
+        "JSONL",
+        "终端"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "packages/coding-agent/src/core/agent-session.ts",
+          "packages/agent/src/agent-loop.ts",
+          "packages/coding-agent/src/core/session-manager.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "prompt",
+            "."
+          ],
+          [
+            ".",
+            "loop",
+            "."
+          ],
+          [
+            ".",
+            "stream",
+            "."
+          ],
+          [
+            "tools",
+            ".",
+            "stop"
+          ],
+          [
+            ".",
+            "log",
+            "."
+          ]
+        ],
+        "nodes": {
+          "prompt": [
+            "AgentSession",
+            "接收输入与会话选项",
+            0,
+            2200,
+            2228
+          ],
+          "loop": [
+            "Agent Loop",
+            "驱动后续模型轮次",
+            1,
+            172,
+            204
+          ],
+          "stream": [
+            "Assistant Stream",
+            "生成消息并检查停止原因",
+            1,
+            250,
+            268
+          ],
+          "tools": [
+            "Tool Batch",
+            "执行工具并写回结果",
+            1,
+            272,
+            286
+          ],
+          "stop": [
+            "Turn 收尾",
+            "发出事件并决定继续或结束",
+            1,
+            289,
+            305
+          ],
+          "log": [
+            "SessionManager",
+            "记录消息到会话分支",
+            2,
+            1243,
+            1257
+          ]
+        },
+        "edges": [
+          "prompt>loop",
+          "loop>stream",
+          "stream>tools:L",
+          "stream>stop:R",
+          "tools>stop",
+          "stop>stream:R",
+          "stop>log:A"
+        ],
+        "note": "编码层订阅循环事件并写入会话。工具结果和新的用户引导会影响是否进入后续模型轮次。",
+        "extra": [
+          [
+            "会话层从事件追加消息",
+            0,
+            1248,
+            1264
+          ]
+        ],
+        "sha": "5b9dd6c955b9b2d49e2884aa6cdebc44a42b16e2"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "qwen-code",
+      "name": "Qwen Code",
+      "role": "编码 Agent",
+      "repo": "https://github.com/QwenLM/qwen-code",
+      "doc": "https://github.com/QwenLM/qwen-code/blob/main/docs/users/quickstart.md",
+      "docLabel": "官方文档",
+      "summary": "Qwen 团队的终端编码 Agent，核心客户端组织轮次、事件与工具调度。",
+      "flow": [
+        "LlmClient",
+        "Turn",
+        "工具调用事件",
+        "工具调度"
+      ],
+      "highlights": [
+        [
+          "统一轮次事件",
+          "Turn 将模型流中的工具调用包装成带标识的结构化事件。"
+        ],
+        [
+          "工具状态管理",
+          "CoreToolScheduler 统一管理调用生命周期，包括单个工具的执行。"
+        ]
+      ],
+      "fit": "研究终端编码 Agent 的轮次控制和工具执行链。",
+      "tradeoff": "核心客户端同时涵盖多种运行场景，追踪时要从实际交互入口定位分支。",
+      "tags": [
+        "TypeScript",
+        "Qwen",
+        "通义千问",
+        "终端",
+        "工具调度"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "packages/core/src/core/client.ts",
+          "packages/core/src/core/turn.ts",
+          "packages/core/src/core/coreToolScheduler.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "input",
+            "."
+          ],
+          [
+            ".",
+            "turn",
+            "."
+          ],
+          [
+            "events",
+            ".",
+            "tools"
+          ],
+          [
+            ".",
+            "runner",
+            "."
+          ]
+        ],
+        "nodes": {
+          "input": [
+            "LlmClient",
+            "接收请求并组织轮次",
+            0,
+            4057,
+            4088
+          ],
+          "turn": [
+            "Turn.run",
+            "消费模型流",
+            1,
+            869,
+            901
+          ],
+          "events": [
+            "ToolCallRequest",
+            "生成工具调用事件",
+            1,
+            1146,
+            1167
+          ],
+          "tools": [
+            "CoreToolScheduler",
+            "将请求纳入调度生命周期",
+            2,
+            3335,
+            3372
+          ],
+          "runner": [
+            "执行工具",
+            "运行已调度的工具",
+            2,
+            6219,
+            6250
+          ]
+        },
+        "edges": [
+          "input>turn",
+          "turn>events:L",
+          "events>tools",
+          "tools>runner"
+        ],
+        "note": "图中聚焦模型输出工具调用的路径。客户端驱动 Turn，工具调用通过结构化事件进入调度层。",
+        "extra": [
+          [
+            "客户端启动 Turn 事件流",
+            0,
+            5798,
+            5823
+          ]
+        ],
+        "sha": "437116a423276c0f3a84ee5dd8c54063ebf02fec"
+      }
+    },
+    {
+      "module": "evaluation",
+      "id": "ragas",
+      "name": "Ragas",
+      "role": "RAG 与应用评测",
+      "repo": "https://github.com/vibrantlabsai/ragas",
+      "doc": "https://docs.ragas.io/en/stable/",
+      "docLabel": "官方文档",
+      "summary": "评估 RAG 与 LLM 应用，可对数据集运行单轮、多轮与自定义指标。",
+      "flow": [
+        "样本与指标",
+        "生成评分作业",
+        "并发执行",
+        "结果映射"
+      ],
+      "highlights": [
+        [
+          "指标与运行解耦",
+          "评测入口根据样本和指标类型生成作业，由 Executor 调度并收集结果。"
+        ],
+        [
+          "忠实度可追溯",
+          "Faithfulness 先提取回答中的陈述，再判断检索上下文是否支持这些陈述。"
+        ]
+      ],
+      "fit": "为 RAG 回答与应用对话建立可重复的离线评测。",
+      "tradeoff": "使用模型打分时，要验证评审模型与人工判断的一致性。",
+      "tags": [
+        "Python",
+        "RAG",
+        "Faithfulness",
+        "指标"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "src/ragas/evaluation.py",
+          "src/ragas/executor.py",
+          "src/ragas/metrics/_faithfulness.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "entry",
+            "."
+          ],
+          [
+            ".",
+            "jobs",
+            "."
+          ],
+          [
+            "run",
+            ".",
+            "metric"
+          ],
+          [
+            ".",
+            "report",
+            "."
+          ]
+        ],
+        "nodes": {
+          "entry": [
+            "aevaluate",
+            "接收样本集与指标",
+            0,
+            59,
+            84
+          ],
+          "jobs": [
+            "评分作业",
+            "按样本和指标提交任务",
+            0,
+            246,
+            277
+          ],
+          "run": [
+            "Executor",
+            "并发运行并收集评分",
+            1,
+            181,
+            212
+          ],
+          "metric": [
+            "Faithfulness",
+            "计算获上下文支持的陈述比例",
+            2,
+            202,
+            214
+          ],
+          "report": [
+            "EvaluationResult",
+            "整理逐样本结果",
+            0,
+            287,
+            324
+          ]
+        },
+        "edges": [
+          "entry>jobs",
+          "jobs>run:L",
+          "run>metric",
+          "run>report:L",
+          "metric>report:R"
+        ],
+        "note": "Faithfulness 是评测入口可调度的一种指标。替换指标时，评测执行器与逐样本结果结构可复用。",
+        "sha": "8c63f10d500c44efbf24fdb9e2920de2104c321c"
+      }
+    },
+    {
+      "module": "inference",
+      "id": "tensorrt-llm",
+      "name": "TensorRT-LLM",
+      "role": "服务器推理",
+      "repo": "https://github.com/NVIDIA/TensorRT-LLM",
+      "doc": "https://nvidia.github.io/TensorRT-LLM/",
+      "docLabel": "官方文档",
+      "summary": "NVIDIA 的 GPU 推理项目，图谱覆盖 PyTorch 执行路径下的调度、缓存、前向与采样。",
+      "flow": [
+        "LLM API",
+        "PyExecutor 调度",
+        "KV Cache 与 GPU 前向",
+        "采样"
+      ],
+      "highlights": [
+        [
+          "迭代级调度",
+          "PyExecutor 按迭代规划请求与批次，并组织 GPU 前向与采样。"
+        ],
+        [
+          "显式分配 KV Cache",
+          "KVCacheManager 按批次分配缓存，交叉注意力有专用资源路径。"
+        ]
+      ],
+      "fit": "研究 NVIDIA GPU 推理的批处理、缓存和执行边界。",
+      "tradeoff": "硬件架构、模型和运行配置需要与所选版本一起核对。",
+      "tags": [
+        "Python",
+        "CUDA",
+        "GPU",
+        "KV Cache",
+        "PyTorch"
+      ],
+      "verified": "2026-12-04",
+      "architecture": {
+        "files": [
+          "tensorrt_llm/llmapi/llm.py",
+          "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+          "tensorrt_llm/_torch/pyexecutor/resource_manager.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "api",
+            "."
+          ],
+          [
+            ".",
+            "schedule",
+            "."
+          ],
+          [
+            ".",
+            "cache",
+            "."
+          ],
+          [
+            ".",
+            "forward",
+            "."
+          ],
+          [
+            ".",
+            "sample",
+            "."
+          ]
+        ],
+        "nodes": {
+          "api": [
+            "LLM.generate_async",
+            "把预处理输入交给执行器",
+            0,
+            942,
+            976
+          ],
+          "schedule": [
+            "PyExecutor 调度",
+            "选择并组织可运行批次",
+            1,
+            11656,
+            11690
+          ],
+          "cache": [
+            "KVCacheManager",
+            "为批次准备缓存资源",
+            2,
+            1304,
+            1328
+          ],
+          "forward": [
+            "Model Forward",
+            "运行 GPU 前向",
+            1,
+            8075,
+            8093
+          ],
+          "sample": [
+            "Sampler",
+            "按模型输出异步采样",
+            1,
+            8095,
+            8103
+          ]
+        },
+        "edges": [
+          "api>schedule",
+          "schedule>cache",
+          "cache>forward",
+          "forward>sample",
+          "sample>schedule:R"
+        ],
+        "note": "此图对应常规 PyExecutor 循环。其他执行模式会改变批次编排与并行时序。",
+        "sha": "b9c1295a2013131db4db63daf29e8f45722f1fc6"
+      }
     }
   ],
   "patterns": [

@@ -17,8 +17,25 @@ test("catalog has unique records and traceable sources", () => {
 test("search combines module and case-insensitive technology keywords", () => {
   assert.deepEqual(getVisibleProjects(projects, "inference", " gguF  METAL ").map(({ id }) => id), ["llama-cpp"]);
   assert.equal(getVisibleProjects(projects, "evaluation", "gguf").length, 0);
-  assert.equal(getVisibleProjects(projects, "inference", " ").length, 5);
+  assert.deepEqual(getVisibleProjects(projects, "inference", " "), projects.filter(({ module }) => module === "inference"));
   assert.equal(getVisibleProjects(projects, "all", " ").length, 0);
+});
+
+test("DeepSeek Harness is discoverable in its category and has pinned architecture nodes", () => {
+  const match = getVisibleProjects(projects, "harness", "DeepSeek Cordis").find(({ id }) => id === "deepseek-harness");
+  assert.ok(match);
+  assert.equal(getVisibleProjects(projects, "evaluation", "DeepSeek Cordis").length, 0);
+  const { sha, files, nodes, edges, rows } = match.architecture;
+  assert.match(sha, /^[0-9a-f]{40}$/u);
+  assert.deepEqual(rows.flat().filter((id) => id !== ".").sort(), Object.keys(nodes).sort());
+  for (const [, , file, start, end] of Object.values(nodes)) {
+    assert.ok(files[file]);
+    assert.ok(Number.isInteger(start) && Number.isInteger(end) && start > 0 && end >= start);
+  }
+  for (const edge of edges) {
+    const [from, to] = edge.split(":")[0].split(">");
+    assert.ok(nodes[from] && nodes[to]);
+  }
 });
 
 test("each project belongs to exactly one subgroup within its category", () => {
