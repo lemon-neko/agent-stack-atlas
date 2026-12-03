@@ -6,6 +6,7 @@ import { renderPage } from "../scripts/render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 const atlas = JSON.parse(await read("data/atlas.json"));
+atlas.research = JSON.parse(await read("data/research.json"));
 const { projects } = atlas;
 
 test("catalog has unique records and traceable sources", () => {
@@ -44,6 +45,18 @@ test("each project belongs to exactly one subgroup within its category", () => {
     const expected = projects.filter(({ module }) => module === key).map(({ id }) => id);
     assert.deepEqual(grouped.sort(), expected.sort());
   }
+});
+
+test("research covers the selected projects and the comparison stays in inference", () => {
+  const { chapters, comparison } = atlas.research;
+  assert.deepEqual(Object.keys(chapters).sort(), ["deepeval", "deepseek-harness", "sglang", "tensorrt-llm", "vllm"]);
+  assert.deepEqual(comparison.projects, ["tensorrt-llm", "vllm", "sglang"]);
+  const valid = structuredClone(atlas);
+  valid.research.chapters.deepeval.sections[0].sources[0].start = 0;
+  assert.throws(() => validateAtlas(valid), /Invalid research source: deepeval/u);
+  const invalid = structuredClone(atlas);
+  invalid.research.comparison.projects[0] = "deepeval";
+  assert.throws(() => validateAtlas(invalid), /Invalid inference research comparison/u);
 });
 
 test("script JSON escapes markup", async () => {

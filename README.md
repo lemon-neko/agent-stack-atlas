@@ -10,6 +10,16 @@
 | Agent 评测 | Inspect AI、Promptfoo、DeepEval、Harbor、Ragas | 任务组织、轨迹、验证与回归 |
 | 本地推理 | vLLM、SGLang、TensorRT-LLM、llama.cpp、Ollama、MLX LM | 服务调度、KV cache、量化与设备运行 |
 
+## 源码细研
+
+从一个问题和具体例子开始，再跳到固定版本的源码。每章附一个练习。
+
+章节组织参考[《深入理解 AI Agent》](https://bojieli.github.io/ai-agent-book/astro/)。
+
+- Agent Harness：[DeepSeek Harness](https://lemon-neko.github.io/agent-stack-atlas/#study/deepseek-harness)
+- Agent 评测：[DeepEval](https://lemon-neko.github.io/agent-stack-atlas/#study/deepeval)
+- 本地推理：[TensorRT-LLM](https://lemon-neko.github.io/agent-stack-atlas/#study/tensorrt-llm)、[vLLM](https://lemon-neko.github.io/agent-stack-atlas/#study/vllm)、[SGLang](https://lemon-neko.github.io/agent-stack-atlas/#study/sglang)
+
 ## 本地运行
 
 需要 Node.js 22 或更高版本。项目没有第三方运行依赖。
@@ -26,6 +36,7 @@ npm run build
 | 路径 | 用途 |
 | --- | --- |
 | `data/atlas.json` | 项目资料、模块参考架构、设计笔记 |
+| `data/research.json` | 源码细研章节、练习与推理引擎对照 |
 | `src/` | 页面模板、样式、筛选与交互 |
 | `scripts/` | 资料校验和静态构建 |
 | `test/` | 数据、筛选和构建回归检查 |

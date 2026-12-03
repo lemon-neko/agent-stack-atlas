@@ -111,4 +111,31 @@ export function validateAtlas(atlas) {
   if (!patterns.every((pattern) => pattern.length === 3 && pattern.every(Boolean))) {
     throw new Error("Incomplete design note");
   }
+  if (atlas.research) validateResearch(atlas.research, projects);
+}
+
+function validateResearch({ chapters, comparison }, projects) {
+  const byId = new Map(projects.map((project) => [project.id, project]));
+  for (const [id, chapter] of Object.entries(chapters)) {
+    if (!/^[a-f0-9]{40}$/u.test(byId.get(id)?.architecture.sha ?? "") ||
+        !chapter.question || !chapter.answer || !chapter.example || !chapter.sections.length ||
+        !chapter.lab?.goal || chapter.lab.steps.length < 2 || !chapter.lab.observe ||
+        !Array.isArray(chapter.lab.check) || chapter.lab.check.length !== 2 || chapter.lab.check.some((part) => !part)) {
+      throw new Error("Incomplete research chapter: " + id);
+    }
+    for (const { title, text, sources } of chapter.sections) {
+      if (!title || !text || !sources.length || sources.some(({ label, path, start, end }) =>
+        !label || !/^[\w.-]+(?:\/[\w.-]+)*$/u.test(path) || /(?:^|\/)\.\.(?:\/|$)/u.test(path) ||
+        !Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start)) {
+        throw new Error("Invalid research source: " + id);
+      }
+    }
+  }
+  const ids = comparison.projects;
+  if (ids.length < 2 || new Set(ids).size !== ids.length ||
+      ids.some((id) => !chapters[id] || byId.get(id)?.module !== "inference") ||
+      !comparison.benchmark || !comparison.rows.length ||
+      comparison.rows.some((row) => row.length !== ids.length + 1 || row.some((cell) => !cell))) {
+    throw new Error("Invalid inference research comparison");
+  }
 }

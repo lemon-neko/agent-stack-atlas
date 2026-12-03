@@ -1,7 +1,7 @@
 <meta charset="utf-8">
 <style>/* STYLE */</style>
 <div id="atlas-preview-root">
-  <a class="skip" href="#catalog">跳到项目目录</a>
+  <a id="skip-link" class="skip" href="#catalog">跳到项目目录</a>
   <header class="top">
     <div class="shell masthead">
       <a class="brand" href="#top" aria-label="Agent Stack Atlas 首页"><span class="brand-mark" aria-hidden="true"></span>Agent Stack Atlas</a>
@@ -28,6 +28,7 @@
         <p id="count" class="count" aria-live="polite"></p>
       </div>
       <details id="module-detail" class="module-detail" hidden></details>
+      <div id="reading-shelf"></div>
       <div id="projects" class="projects"></div>
       <noscript><p>启用 JavaScript 后可以打开源码架构图和项目对照。</p></noscript>
     </section>
@@ -37,6 +38,7 @@
     </section>
     <footer class="footer"><strong>Agent Stack Atlas</strong><span id="reference-date"></span></footer>
   </main>
+  <main id="study-reader" class="shell study-reader" hidden></main>
   <div id="compare-dock" class="dock" hidden>
     <div class="dock-text"><p id="compare-count" aria-live="polite"></p><small id="compare-names"></small></div>
     <button id="clear-compare" type="button">清空</button>

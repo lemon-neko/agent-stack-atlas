@@ -1,0 +1,508 @@
+{
+  "chapters": {
+    "deepseek-harness": {
+      "question": "模型只会输出文字，DeepSeek 怎么真的帮你办事？",
+      "answer": "模型决定下一步，Harness 负责把决定变成一次可执行、可记录、出错后可继续的行动。",
+      "example": "想象你打开 DeepSeek Harness，说「读一下这个项目的 README，告诉我怎么启动」。它需要先找到能读文件的工具，拿到内容，再给你答案。我们就跟着这一次操作看。",
+      "sections": [
+        {
+          "title": "启动时，先把工具和服务装好",
+          "text": "Profile 是一份运行配置。浏览器界面和 SDK 入口可以加载不同的插件组合。CLI 按所选 Profile 叠加配置并启动 Cordis。Cordis 可以理解成这些插件共用的插座，模型适配、工具和会话都能接进来。",
+          "sources": [
+            {
+              "label": "CLI 如何启动 Profile",
+              "path": "apps/cli/src/profile-boot.ts",
+              "start": 325,
+              "end": 349
+            },
+            {
+              "label": "Cordis 如何加载插件",
+              "path": "packages/boot/app-boot/src/index.ts",
+              "start": 1270,
+              "end": 1304
+            }
+          ]
+        },
+        {
+          "title": "读文件之前，先把可用工具告诉模型",
+          "text": "用户说的话开启一轮任务（Turn）。一轮可以包含多步（Step）。每步开始，循环从收件箱领取输入，确定当前模型，并把本步可见的工具和系统提示组装起来。模型因此知道自己可以请求读文件，以及应该传什么参数。",
+          "sources": [
+            {
+              "label": "领取输入、确定模型并组装提示",
+              "path": "packages/core/agent-loop/src/agent.ts",
+              "start": 285,
+              "end": 310
+            },
+            {
+              "label": "Turn 如何开启下一步",
+              "path": "packages/core/agent-loop/src/agent.ts",
+              "start": 318,
+              "end": 356
+            }
+          ]
+        },
+        {
+          "title": "模型发出请求，工具才真正动手",
+          "text": "模型流里可能先出现几句文字，也可能出现结构化的工具调用。运行器把调用交给工具服务，拿到文件内容后，循环可以把新信息带到下一步。下一次模型响应没有工具调用时，这个读文件任务就可以收尾。",
+          "sources": [
+            {
+              "label": "消费模型流",
+              "path": "packages/core/agent-loop/src/agent.ts",
+              "start": 460,
+              "end": 483
+            },
+            {
+              "label": "工具批次与后续上下文",
+              "path": "packages/core/agent-loop/src/agent.ts",
+              "start": 565,
+              "end": 578
+            },
+            {
+              "label": "工具服务执行入口",
+              "path": "packages/core/tools/src/index.ts",
+              "start": 506,
+              "end": 526
+            }
+          ]
+        },
+        {
+          "title": "中断之后，系统知道上次做到哪",
+          "text": "会话日志记录轮次、消息和工具结果。配置了持久化以后，恢复会话可以读回这些记录。模型要求调用工具、但工具还没开始时，恢复可以标记「未启动」。如果已经记下开始、却没收到结果，就标记「结果未知」。第二种情况应该先查真实状态，避免把有副作用的操作再做一次。",
+          "sources": [
+            {
+              "label": "写入补全结果并关闭轮次",
+              "path": "packages/core/agent-loop/src/agent.ts",
+              "start": 360,
+              "end": 411
+            },
+            {
+              "label": "恢复会话需要持久化",
+              "path": "packages/core/agent-loop/src/index.ts",
+              "start": 763,
+              "end": 769
+            },
+            {
+              "label": "区分未启动与结果未知",
+              "path": "packages/core/session/src/repair.ts",
+              "start": 151,
+              "end": 197
+            }
+          ]
+        }
+      ],
+      "lab": {
+        "goal": "跟踪一次可安全重复的只读请求。",
+        "steps": [
+          "在一个临时示例项目中准备 README。让 Harness 只读取文件并回答启动命令。",
+          "对照会话记录找出用户消息、工具调用、工具结果与最终回答。另跑一次并手动中断，观察实际中断位置。"
+        ],
+        "observe": "回答使用了工具返回的内容。中断时，区分已经记录的事实与仍待核实的工具结果。",
+        "check": ["一次用户提问可以包含几次模型调用？", "可以多次。每次工具返回都可能开启下一步。"]
+      }
+    },
+    "deepeval": {
+      "question": "怎么判断 Agent 的回答到底对不对？",
+      "answer": "DeepEval 把一次回答拆成可保存的样本，再用明确的规则逐项评分。分数、阈值与评审异常要分开读。",
+      "example": "假设用户问「商品可以退吗？」客服回答了退货政策，还多说了一段运费。我们先看它有没有跑题，再决定要不要加一项检查政策是否准确。",
+      "sections": [
+        {
+          "title": "先把待评内容变成一张答卷",
+          "text": "把用户问题放进 input，把系统真实答复放进 actual_output。需要评依据时再保存检索内容或参考答案。把这些样本交给 evaluate()，就可以用同一批答复重复换评分规则。",
+          "sources": [
+            {
+              "label": "evaluate() 检查输入样本和配置",
+              "path": "deepeval/evaluate/evaluate.py",
+              "start": 221,
+              "end": 254
+            }
+          ]
+        },
+        {
+          "title": "给每张答卷选上适用的评分规则",
+          "text": "evaluate() 根据配置走同步或异步路径。异步路径用信号量限制并发，已有结果时可按缓存配置尝试复用。想知道新评审模型是否改变判断，应把评审版本记清楚，并明确这轮是复用缓存还是重新打分。",
+          "sources": [
+            {
+              "label": "同步和异步分支",
+              "path": "deepeval/evaluate/evaluate.py",
+              "start": 284,
+              "end": 309
+            },
+            {
+              "label": "异步并发限制",
+              "path": "deepeval/evaluate/execute/e2e.py",
+              "start": 505,
+              "end": 522
+            },
+            {
+              "label": "尝试读取样本缓存",
+              "path": "deepeval/evaluate/execute/e2e.py",
+              "start": 753,
+              "end": 769
+            },
+            {
+              "label": "样本缓存键",
+              "path": "deepeval/test_run/cache.py",
+              "start": 148,
+              "end": 179
+            }
+          ]
+        },
+        {
+          "title": "看规则怎么从回答得出分数",
+          "text": "以回答相关性为例。常规路径先从回答提取陈述，再判断每条陈述是否和问题相关，最后给出分数与理由。这个指标能说明回答是否围绕问题，核对政策内容则需要额外提供依据，或写一条确定性规则。",
+          "sources": [
+            {
+              "label": "提取陈述并产生理由",
+              "path": "deepeval/metrics/answer_relevancy/answer_relevancy.py",
+              "start": 165,
+              "end": 189
+            },
+            {
+              "label": "相关性分数计算",
+              "path": "deepeval/metrics/answer_relevancy/answer_relevancy.py",
+              "start": 351,
+              "end": 356
+            }
+          ]
+        },
+        {
+          "title": "当分数低时，追到具体一环",
+          "text": "把低分、缺字段导致的跳过、评审失败分开统计。最终答复评测能告诉你结果如何。需要定位问题时，可以再用 Trace（整次调用轨迹）或 Span（其中一步）的指标，看看是检索、工具还是回答环节出了问题。",
+          "sources": [
+            {
+              "label": "指标执行与错误配置",
+              "path": "deepeval/evaluate/execute/e2e.py",
+              "start": 774,
+              "end": 805
+            },
+            {
+              "label": "Span 级执行",
+              "path": "deepeval/evaluate/execute/agentic.py",
+              "start": 338,
+              "end": 369
+            },
+            {
+              "label": "Trace 级执行",
+              "path": "deepeval/evaluate/execute/agentic.py",
+              "start": 449,
+              "end": 474
+            },
+            {
+              "label": "结果报告",
+              "path": "deepeval/evaluate/evaluate.py",
+              "start": 309,
+              "end": 331
+            }
+          ]
+        }
+      ],
+      "lab": {
+        "goal": "用三个短样本比较两种评分规则。",
+        "steps": [
+          "准备一条正确答案、一条明显跑题答案、一条相关但政策错误的答案。固定评审模型与版本。",
+          "运行 Answer Relevancy，再按一份固定的退货政策核对关键事实。记录各样本分数、理由、跳过与执行错误。"
+        ],
+        "observe": "第三个样本可能相关性很高，但事实检查仍会失败。记录两项结果，别拿其中一个分数替代另一个。",
+        "check": ["相关性高就能说明政策正确吗？", "相关性主要衡量有没有回答这个问题。可以再加一项评分，专门用政策原文核对回答里的事实。"]
+      }
+    },
+    "tensorrt-llm": {
+      "question": "GPU 每次只能做一批活，TensorRT-LLM 怎么选这一批？",
+      "answer": "先检查哪些请求有资源可用，再挑出本轮真正跑 GPU 的那批请求。模型算出下一个文字片段的候选项，再按生成参数选出一个。",
+      "example": "两个人一起聊天。甲发来一份长文等待第一字，乙已经在收下一字。每一轮都要决定给谁留显存、让谁进入下一批。",
+      "sections": [
+        {
+          "title": "把文本变成排队的请求",
+          "text": "LLM API 先处理输入，再把生成任务交给后台执行器。调用方拿到一个可以等待的输出对象，结果准备好后就能从中读取。读源码时，先沿 generate_async 找到任务交给执行器的位置，再进入 PyExecutor。",
+          "sources": [
+            {
+              "label": "输入交给底层执行器",
+              "path": "tensorrt_llm/llmapi/llm.py",
+              "start": 942,
+              "end": 976
+            }
+          ]
+        },
+        {
+          "title": "容量检查和挑本轮名单分两步",
+          "text": "CapacityScheduler 先判断活动请求能否获得资源，尤其是保存前文注意力状态的 KV Cache。MicroBatchScheduler 再从符合容量条件的请求里挑出这一轮真正执行的任务，并区分处理输入和继续生成的请求。",
+          "sources": [
+            {
+              "label": "两级调度及输出结构",
+              "path": "docs/source/torch/scheduler.md",
+              "start": 6,
+              "end": 27
+            },
+            {
+              "label": "PyExecutor 调用调度器",
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 11684,
+              "end": 11706
+            }
+          ]
+        },
+        {
+          "title": "准备 KV 空间，再跑前向和采样",
+          "text": "这一轮的名单定下来后，资源管理器为它们准备缓存。接下来跑一次模型，计算每个候选 token（模型处理的文字片段）的分数。采样器再按配置决定选哪一个。开启重叠执行时，新一轮还能接着用上一批留在 GPU 上的结果。",
+          "sources": [
+            {
+              "label": "前向前准备资源",
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 7992,
+              "end": 8010
+            },
+            {
+              "label": "KV Cache 首段批量分配",
+              "path": "tensorrt_llm/_torch/pyexecutor/resource_manager.py",
+              "start": 1304,
+              "end": 1328
+            },
+            {
+              "label": "前向与异步采样",
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 8075,
+              "end": 8104
+            },
+            {
+              "label": "重叠路径读取上一批张量",
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 9222,
+              "end": 9230
+            }
+          ]
+        },
+        {
+          "title": "读暂停分支，比只读正常路径更有收获",
+          "text": "在请求无法继续的情况下，执行循环还要处理暂停、重算或终止等分支。具体怎么做取决于当前缓存管理模式及请求状态。压测时如果尾延迟突然上升，可以先去核对这些分支是否触发，再看 GPU 执行是否变慢。",
+          "sources": [
+            {
+              "label": "普通循环处理暂停和资源恢复",
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 7945,
+              "end": 7994
+            }
+          ]
+        }
+      ],
+      "lab": {
+        "goal": "观察长输入和短对话同时到达时的排队与批次。",
+        "steps": [
+          "用同一套模型与生成参数分别跑短对话流、短对话加长输入的混合流。先完成模型预热。",
+          "分别记录首 token 等待、后续 token 间隔、GPU 峰值显存和吞吐。再对照调度与缓存事件检查等待是否来自容量压力。"
+        ],
+        "observe": "首字慢可能是等待排队或处理长输入，逐字变慢才更值得检查持续生成的批次和 GPU 执行。",
+        "check": ["资源检查通过就一定会本轮执行吗？", "通过检查的请求进入候选名单，微批调度再从中挑选这一轮真正执行的请求。"]
+      }
+    },
+    "vllm": {
+      "question": "长文和短对话都在排队，vLLM 怎么给它们分配工作量？",
+      "answer": "vLLM V1 为每轮设定一个处理额度，以 token（模型处理的文字片段）为单位计算。选中后，再给请求分配存放中间结果的显存。",
+      "example": "甲的一千个输入 token 还没处理完，乙只等下一个 token。可以把本轮 GPU 处理能力看成一笔额度，两个人按需要和策略分到其中一部分。",
+      "sections": [
+        {
+          "title": "同一个调度循环里算「还欠多少 token」",
+          "text": "调度器维护等待和运行中的请求。每轮用一个 token 预算决定推进哪些请求。长输入可以分段继续处理，已在生成的请求也可以分到额度继续往前走。同一套记账方式能把输入处理和后续生成装进同一批。",
+          "sources": [
+            {
+              "label": "本轮预算与候选队列",
+              "path": "vllm/v1/core/sched/scheduler.py",
+              "start": 731,
+              "end": 779
+            },
+            {
+              "label": "等待请求的预算计算",
+              "path": "vllm/v1/core/sched/scheduler.py",
+              "start": 1351,
+              "end": 1387
+            }
+          ]
+        },
+        {
+          "title": "重复前文能省掉部分工作",
+          "text": "如果两条请求用了同一段固定前文，而且开启了前缀缓存，vLLM 可以查询之前算过的 KV 块。块池按哈希找到能复用的内容。某块被请求命中时会增加引用计数，使它在被使用期间不留在空闲队列。",
+          "sources": [
+            {
+              "label": "最长可复用 KV 块查询",
+              "path": "vllm/v1/core/kv_cache_manager.py",
+              "start": 315,
+              "end": 356
+            },
+            {
+              "label": "命中块的引用计数",
+              "path": "vllm/v1/core/block_pool.py",
+              "start": 788,
+              "end": 806
+            },
+            {
+              "label": "等待请求如何计算缓存命中 token",
+              "path": "vllm/v1/core/sched/scheduler.py",
+              "start": 1247,
+              "end": 1270
+            }
+          ]
+        },
+        {
+          "title": "没空间时，调度器可能让请求重新排队",
+          "text": "调度器尝试给本轮的新增 token 分槽。在资源不足的分支里，运行中的请求可能被抢占，已有分配会释放，已计算 token 的计数会重置。这个动作让别的请求能够前进，但被抢占的请求日后可能需要重算没有命中的部分。",
+          "sources": [
+            {
+              "label": "分配失败与抢占",
+              "path": "vllm/v1/core/sched/scheduler.py",
+              "start": 916,
+              "end": 960
+            },
+            {
+              "label": "抢占后清除已计算进度",
+              "path": "vllm/v1/core/sched/scheduler.py",
+              "start": 1884,
+              "end": 1901
+            }
+          ]
+        },
+        {
+          "title": "跑完一轮，输出还要送回调度器",
+          "text": "EngineCore 把调度结果交给模型执行器，必要时单独调用采样。完成后，结果交回 Scheduler 更新请求进度和输出，再进入下一步。要定位现场的问题，可以沿这一条主流程给各阶段记时。",
+          "sources": [
+            {
+              "label": "EngineCore 单步的调度、执行与回写",
+              "path": "vllm/v1/engine/core.py",
+              "start": 712,
+              "end": 742
+            }
+          ]
+        }
+      ],
+      "lab": {
+        "goal": "把重复前文的收益与显存压力分开观察。",
+        "steps": [
+          "保持模型与负载一致，先做短并发基线。随后分别用相同长前缀和互不相同的长前缀发请求。",
+          "增加并发至出现资源压力。记录缓存命中、抢占次数、首 token 延迟和吞吐。"
+        ],
+        "observe": "重复前文主要减少输入计算，首 token 可能变快。缓存命中不高或频繁抢占时，不能单看平均吞吐。",
+        "check": ["两段提示词的开头一样，整段都能复用吗？", "可以复用的范围取决于缓存中实际命中的前缀块。后面不同的内容仍需重新计算。"]
+      }
+    },
+    "sglang": {
+      "question": "很多请求的开头一样，SGLang 怎么把这部分计算共用？",
+      "answer": "Radix Cache 用树索引已经计算过的前缀。调度还要区分新请求的输入处理和正在生成的请求，按当前负载安排批次。",
+      "example": "同一套 Agent 给每个问题都附带一大段相同说明。相同说明就像树干，后面的不同问题是分支。已经算过的树干可以复用。",
+      "sections": [
+        {
+          "title": "用一棵树找最长的共同开头",
+          "text": "开启对应的 RadixCache 后，系统用 token ID 查找最长缓存前缀。命中可以落在树节点的中间，这时树能拆出精确边界。缓存键还可以带额外命名空间，所以文字开头相同也不保证跨命名空间共用。",
+          "sources": [
+            {
+              "label": "最长前缀与额外命名空间",
+              "path": "python/sglang/srt/mem_cache/radix_cache.py",
+              "start": 408,
+              "end": 444
+            }
+          ]
+        },
+        {
+          "title": "先看是否能接新输入，再推进生成",
+          "text": "接到请求后，调度器可以构建处理输入的批次（prefill）。当前不能或无需接新输入时，就更新已有的生成批次（decode）。排队策略和资源约束会影响哪些请求进得来，长输入也可以分块处理。",
+          "sources": [
+            {
+              "label": "挑选 prefill 或 decode 批次",
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "start": 4626,
+              "end": 4665
+            },
+            {
+              "label": "新输入的准入检查",
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "start": 5020,
+              "end": 5073
+            },
+            {
+              "label": "常规运行循环",
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "start": 2280,
+              "end": 2314
+            }
+          ]
+        },
+        {
+          "title": "显存紧张时，分两层释放空间",
+          "text": "缓存树可以按策略逐出未锁定的叶节点，释放此前为复用保留的 KV 空间。运行中的生成批次如果过不了内存检查，调度器还能撤回部分请求，腾出生成所需空间。两种动作一个针对缓存内容，一个针对仍在运行的请求。",
+          "sources": [
+            {
+              "label": "缓存树叶节点逐出",
+              "path": "python/sglang/srt/mem_cache/radix_cache.py",
+              "start": 596,
+              "end": 621
+            },
+            {
+              "label": "生成批次内存不足与撤回",
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "start": 5469,
+              "end": 5506
+            }
+          ]
+        },
+        {
+          "title": "批次交给 GPU，结果再交回前端",
+          "text": "张量并行 Worker 用模型运行器推进一批请求。执行后，Scheduler 处理结果，再由解码路径把 token 变成文字。排查首字延迟时，可以先区分缓存没命中、排队等待、GPU 执行慢这几类原因。",
+          "sources": [
+            {
+              "label": "Worker 的模型执行边界",
+              "path": "python/sglang/srt/managers/tp_worker.py",
+              "start": 706,
+              "end": 742
+            },
+            {
+              "label": "Scheduler 处理批次结果",
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "start": 6162,
+              "end": 6192
+            }
+          ]
+        }
+      ],
+      "lab": {
+        "goal": "区分前缀复用带来的收益与调度导致的等待。",
+        "steps": [
+          "固定模型和采样参数，分别发送共享长系统提示与各自不同提示的请求。保持请求数和输入、输出长度分布一致。",
+          "分冷热两轮记录缓存命中、首 token 延迟和每 token 间隔。增加并发时同时记录撤回或排队的变化。"
+        ],
+        "observe": "重复前文场景更容易显示缓存差异。高并发时还要观察生成批次是否受到显存压力。",
+        "check": ["打开前缀缓存后，任意请求都会命中吗？", "只有存在相同、可复用且仍在缓存中的前缀才可能命中。"]
+      }
+    }
+  },
+  "comparison": {
+    "projects": [
+      "tensorrt-llm",
+      "vllm",
+      "sglang"
+    ],
+    "rows": [
+      [
+        "本轮怎么选活",
+        "先做容量检查，再从能放下的请求里挑微批。",
+        "用 token 预算给运行和等待请求分配本轮工作。",
+        "分别考虑输入处理批次和正在生成的批次。"
+      ],
+      [
+        "重复前文怎么省",
+        "KV 管理器为批次分配资源，可在支持的配置下复用。",
+        "对前缀块做哈希匹配，块池跟踪引用和回收。",
+        "Radix Cache 查找最长前缀，按额外键分开缓存空间。"
+      ],
+      [
+        "资源不够怎么办",
+        "按缓存管理模式暂停、重算或终止相关请求。",
+        "空间无法分配时可抢占请求并重置已计算进度。",
+        "释放缓存树上可回收的分支。生成批次内存不足时可撤回请求。"
+      ],
+      [
+        "先看哪段源码",
+        "PyExecutor 的调度、资源准备、前向和采样。",
+        "Scheduler 的 token 预算、KV 槽位分配和抢占分支。",
+        "Scheduler 的批次选择和 RadixCache 的前缀匹配。"
+      ]
+    ],
+    "benchmark": "同一块 GPU、同一模型和精度，固定并行度、输入输出长度、并发和到达节奏。先预热模型，再分别跑无共享前缀和长前缀复用两组。记录用户等到第一个 token 的时间、后续 token 的间隔、输出吞吐和显存。延迟看中位数和 P95，后者表示 95% 的请求都能在这个时间以内达到。这里给的是实验设计，尚未实测。"
+  }
+}

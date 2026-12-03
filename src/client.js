@@ -4,7 +4,7 @@
   const byId = (id) => document.getElementById(id);
   const atlas = JSON.parse(byId("atlas-data").textContent);
   validateAtlas(atlas);
-  const { modules, projects, patterns } = atlas;
+  const { modules, projects, patterns, research } = atlas;
   byId("hero-count").textContent = projects.length + " 个项目 / " + modules.length + " 类工程职责";
   const referenceDate = projects.map((project) => project.verified).sort().at(-1);
   byId("reference-date").textContent = "源码核对日期 " + referenceDate;
@@ -18,7 +18,11 @@
   const filters = byId("filters");
   const dialog = byId("dialog");
   const dialogBody = byId("dialog-body");
+  const reader = byId("study-reader");
+  const home = byId("top");
+  const chapters = research?.chapters ?? {};
   let activeModule = modules[0].key;
+  let activeChapter;
 
   function node(tag, label, className) {
     const element = document.createElement(tag);
@@ -41,6 +45,16 @@
     return element;
   }
 
+  function link(label, href, className) {
+    const element = node("a", label, className);
+    element.href = href;
+    return element;
+  }
+
+  function codeURL(project, path, start, end) {
+    return `${project.repo}/blob/${project.architecture.sha}/${path}#L${start}-L${end}`;
+  }
+
   function steps(items) {
     const list = node("ol", undefined, "steps");
     for (const [label, description] of items) {
@@ -58,6 +72,7 @@
       item.setAttribute("aria-pressed", String(item.dataset.module === key));
     }
     renderModule();
+    renderReadingShelf();
     renderProjects();
   }
 
@@ -76,6 +91,170 @@
     );
   }
 
+  function renderEngineComparison() {
+    const { projects: ids, rows, benchmark } = research.comparison;
+    const panel = node("details", undefined, "engine-comparison");
+    panel.id = "compare-engines";
+    const scroll = node("div", undefined, "table-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", "三套推理引擎的横向对照");
+    const table = node("table");
+    table.append(node("caption", "同一条请求走进三套引擎"));
+    const header = table.createTHead().insertRow();
+    const axis = node("th", "观察点");
+    axis.scope = "col";
+    header.append(axis);
+    for (const id of ids) {
+      const cell = node("th");
+      cell.scope = "col";
+      cell.append(link(projectsById.get(id).name, "#study/" + id));
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const [label, ...values] of rows) {
+      const row = body.insertRow();
+      const cell = node("th", label);
+      cell.scope = "row";
+      row.append(cell);
+      for (const value of values) row.insertCell().textContent = value;
+    }
+    scroll.append(table);
+    panel.append(node("summary", "对照三套推理引擎"), scroll, node("h4", "怎么做公平比较"), node("p", benchmark));
+    return panel;
+  }
+
+  function renderReadingShelf() {
+    const shelf = byId("reading-shelf");
+    const ids = activeModule === "inference" ? research?.comparison.projects ?? [] : Object.keys(chapters);
+    const matching = ids.filter((id) => projectsById.get(id).module === activeModule);
+    shelf.replaceChildren();
+    if (!matching.length) return;
+    const section = node("section", undefined, "reading-shelf");
+    section.dataset.module = activeModule;
+    section.append(node("h3", "源码细研"));
+    const grid = node("ul", undefined, "reading-grid");
+    for (const id of matching) {
+      const item = node("li");
+      const entry = link(undefined, "#study/" + id, "reading-entry");
+      entry.append(node("strong", projectsById.get(id).name), node("span", chapters[id].question));
+      item.append(entry);
+      grid.append(item);
+    }
+    section.append(grid);
+    if (activeModule === "inference" && research?.comparison) section.append(renderEngineComparison());
+    shelf.append(section);
+  }
+
+  function buildChapter(project, chapter) {
+    const path = "#study/" + project.id;
+    const header = node("header", undefined, "study-header");
+    const title = node("h1", project.name);
+    title.id = "study-title";
+    title.tabIndex = -1;
+    header.append(link("返回项目目录", "#catalog"), node("span", categoryLabels[project.module], "study-category"), title,
+      node("p", chapter.question, "study-question"), node("p", chapter.answer, "study-answer"));
+
+    const nav = node("nav", undefined, "study-toc");
+    nav.setAttribute("aria-label", "本章目录");
+    const contents = node("ol");
+    const article = node("article", undefined, "study-article");
+    article.append(node("h2", "先看个例子"), node("p", chapter.example));
+    for (const [index, section] of chapter.sections.entries()) {
+      const id = "step-" + (index + 1);
+      const item = node("li");
+      item.append(link(section.title, path + "/" + id));
+      contents.append(item);
+      const block = node("section", undefined, "study-section");
+      const heading = node("h2", section.title);
+      heading.id = id;
+      heading.tabIndex = -1;
+      const refs = node("details", undefined, "study-sources");
+      const list = node("ul");
+      for (const { label, path: file, start, end } of section.sources) {
+        const li = node("li");
+        li.append(source(label, codeURL(project, file, start, end)));
+        list.append(li);
+      }
+      refs.append(node("summary", "对照源码"), list);
+      block.append(heading, node("p", section.text), refs);
+      article.append(block);
+    }
+    const labHeading = node("h2", "动手试一试");
+    labHeading.id = "lab";
+    labHeading.tabIndex = -1;
+    const last = node("li");
+    last.append(link(labHeading.textContent, path + "/lab"));
+    contents.append(last);
+    nav.append(node("h2", "本章目录"), contents);
+
+    const lab = node("section", undefined, "study-lab");
+    const steps = node("ol");
+    for (const step of chapter.lab.steps) steps.append(node("li", step));
+    const check = node("details", undefined, "study-sources");
+    const [question, answer] = chapter.lab.check;
+    check.append(node("summary", question), node("p", answer));
+    lab.append(labHeading, node("p", chapter.lab.goal), steps, node("p", chapter.lab.observe), check);
+    article.append(lab);
+
+    const footer = node("footer", undefined, "study-footer");
+    footer.append(source("本章对应的源码版本", `${project.repo}/commit/${project.architecture.sha}`));
+    if (project.module === "inference") footer.append(link("查看三套引擎对照", "#compare-engines"));
+    article.append(footer);
+    const layout = node("div", undefined, "study-layout");
+    layout.append(nav, article);
+    reader.replaceChildren(header, layout);
+  }
+
+  function renderStudyLocation() {
+    const [, id, section] = location.hash.match(/^#study\/([a-z0-9-]+)(?:\/(step-\d+|lab))?$/u) ?? [];
+    const project = projectsById.get(id);
+    const chapter = chapters[id];
+    if (project && chapter) {
+      if (dialog.open) dialog.close();
+      if (activeModule !== project.module) {
+        search.value = "";
+        chooseModule(project.module);
+      }
+      if (activeChapter !== id) {
+        reader.dataset.module = project.module;
+        buildChapter(project, chapter);
+      }
+      activeChapter = id;
+      home.hidden = true;
+      reader.hidden = false;
+      byId("skip-link").href = `#study/${id}/step-1`;
+      byId("skip-link").textContent = "跳到章节正文";
+      document.title = project.name + " · Agent Stack Atlas";
+      const target = (section && byId(section)) || byId("study-title");
+      target.focus({ preventScroll: true });
+      if (section) target.scrollIntoView();
+      else window.scrollTo(0, 0);
+    } else {
+      const returning = Boolean(activeChapter);
+      activeChapter = undefined;
+      home.hidden = false;
+      reader.hidden = true;
+      byId("skip-link").href = "#catalog";
+      byId("skip-link").textContent = "跳到项目目录";
+      document.title = "Agent Stack Atlas";
+      if (location.hash === "#compare-engines" && research?.comparison) {
+        if (activeModule !== "inference") {
+          search.value = "";
+          chooseModule("inference");
+        }
+        const compare = byId("compare-engines");
+        compare.open = true;
+        compare.querySelector("summary").focus({ preventScroll: true });
+        compare.scrollIntoView();
+      } else if (returning) {
+        const destination = ["#catalog", "#patterns"].includes(location.hash) ? location.hash.slice(1) : "top";
+        byId(destination).scrollIntoView();
+      }
+    }
+    updateComparison();
+  }
+
 
   const vector = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
   let diagramObserver;
@@ -92,7 +271,7 @@
     const sourceList = node("ul");
 
     function addReference(label, path, start, end) {
-      const linkUrl = project.repo + "/blob/" + design.sha + "/" + path + "#L" + start + "-L" + end;
+      const linkUrl = codeURL(project, path, start, end);
       const link = source(label, linkUrl);
       const entry = node("li");
       entry.append(link, document.createTextNode(" "), node("code", path + ":" + start, "architecture-file"));
@@ -230,6 +409,7 @@
     highlights.append(node("dt", "工程取舍"), node("dd", project.tradeoff));
     const sources = node("div", undefined, "source-links");
     sources.append(source("GitHub 源码", project.repo), source(project.docLabel, project.doc));
+    if (chapters[project.id]) sources.append(link("阅读通俗解析", "#study/" + project.id));
     body.append(
       node("span", project.role, "role"), title, node("p", project.summary),
       node("h3", "源码架构"), architecture(project),
@@ -322,7 +502,7 @@
   }
 
   function updateComparison() {
-    byId("compare-dock").hidden = selected.size === 0;
+    byId("compare-dock").hidden = Boolean(activeChapter) || selected.size === 0;
     byId("compare-count").textContent = "已选 " + selected.size + " / " + compareLimit + " 个项目";
     byId("compare-names").textContent = [...selected].map((id) => projectsById.get(id).name).join(" · ");
     byId("compare").disabled = selected.size < 2;
@@ -405,4 +585,6 @@
     projectList.querySelector("input[type=checkbox]")?.focus();
   });
   chooseModule(activeModule);
+  window.addEventListener("hashchange", renderStudyLocation);
+  renderStudyLocation();
 })();

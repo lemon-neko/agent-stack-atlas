@@ -3,15 +3,17 @@ import { validateAtlas } from "../src/catalog.mjs";
 import { renderPage } from "./render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-const [template, style, catalogSource, client, data] = await Promise.all([
+const [template, style, catalogSource, client, data, research] = await Promise.all([
   read("src/index.html"),
   read("src/styles.css"),
   read("src/catalog.mjs"),
   read("src/client.js"),
   read("data/atlas.json"),
+  read("data/research.json"),
 ]);
 
 const atlas = JSON.parse(data);
+atlas.research = JSON.parse(research);
 validateAtlas(atlas);
 const catalog = catalogSource.replace(/^export (?=(function|const) )/gmu, "");
 const fragment = renderPage(template, style, catalog, client, atlas);
