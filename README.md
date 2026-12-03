@@ -1,5 +1,7 @@
 # Agent Stack Atlas
 
+[在线浏览图谱](https://lemon-neko.github.io/agent-stack-atlas/)
+
 面向 AI 工程师的开源架构索引。收录 21 个项目，覆盖 Agent Harness、Agent 评测和本地部署与推理。每张卡片提供源码架构图、工程取舍和官方资料。点击图中节点可以打开固定提交的对应代码行。
 
 | 模块 | 收录项目 | 主要观察 |
