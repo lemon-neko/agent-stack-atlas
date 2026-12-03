@@ -1,2 +1,34 @@
-# agent-stack-atlas
-Interactive source architecture atlas for agent harnesses, evaluations, and inference engines.
+# Agent Stack Atlas
+
+面向 AI 工程师的开源架构索引。收录 13 个项目，覆盖 Agent Harness、Agent 评测和本地部署与推理。每张卡片提供源码架构图、工程取舍和官方资料。点击图中节点可以打开固定提交的对应代码行。
+
+| 模块 | 首批项目 | 主要观察 |
+| --- | --- | --- |
+| Agent Harness | Codex CLI、OpenCode、Deep Agents、OpenHands Software Agent SDK | Agent 循环、会话与上下文、工具与工作区 |
+| Agent 评测 | Inspect AI、Promptfoo、DeepEval、Harbor | 任务组织、轨迹、验证与回归 |
+| 本地推理 | vLLM、SGLang、llama.cpp、Ollama、MLX LM | 服务调度、KV cache、量化与设备运行 |
+
+## 本地运行
+
+需要 Node.js 22 或更高版本。项目没有第三方运行依赖。
+
+```sh
+npm test
+npm run build
+```
+
+用浏览器打开 `dist/index.html`。目录默认显示 Agent Harness，搜索范围是当前分类，可跨分类对照最多三个项目。将 `dist/` 交给静态托管即可部署。
+
+## 目录
+
+| 路径 | 用途 |
+| --- | --- |
+| `data/atlas.json` | 项目资料、模块参考架构、设计笔记 |
+| `src/` | 页面模板、样式、筛选与交互 |
+| `scripts/` | 资料校验和静态构建 |
+| `test/` | 数据、筛选和构建回归检查 |
+| `docs/architecture.md` | 架构、收录原则和自研衔接 |
+
+资料核对日期为 2026-12-03。架构图展示所列 GitHub 提交中的主要调用路径和关键分支。
+
+见 [贡献指南](CONTRIBUTING.md) 和 [MIT 许可](LICENSE)。

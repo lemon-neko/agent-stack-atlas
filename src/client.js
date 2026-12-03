@@ -1,0 +1,408 @@
+(() => {
+  "use strict";
+
+  const byId = (id) => document.getElementById(id);
+  const atlas = JSON.parse(byId("atlas-data").textContent);
+  validateAtlas(atlas);
+  const { modules, projects, patterns } = atlas;
+  byId("hero-count").textContent = projects.length + " 个项目 / " + modules.length + " 类工程职责";
+  const referenceDate = projects.map((project) => project.verified).sort().at(-1);
+  byId("reference-date").textContent = "源码核对日期 " + referenceDate;
+  const modulesByKey = new Map(modules.map((module) => [module.key, module]));
+  const projectsById = new Map(projects.map((project) => [project.id, project]));
+  const selected = new Set();
+  const compareLimit = 3;
+  const search = byId("search");
+  const projectList = byId("projects");
+  const map = byId("module-map");
+  const filters = byId("filters");
+  const dialog = byId("dialog");
+  const dialogBody = byId("dialog-body");
+  let activeModule = modules[0].key;
+
+  function node(tag, label, className) {
+    const element = document.createElement(tag);
+    if (label !== undefined) element.textContent = label;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function button(label, className) {
+    const element = node("button", label, className);
+    element.type = "button";
+    return element;
+  }
+
+  function source(label, href) {
+    const element = node("a", label);
+    element.href = href;
+    element.target = "_blank";
+    element.rel = "noopener noreferrer";
+    return element;
+  }
+
+  function steps(items) {
+    const list = node("ol", undefined, "steps");
+    for (const [label, description] of items) {
+      const step = node("li");
+      step.append(node("strong", label));
+      if (description) step.append(node("small", description));
+      list.append(step);
+    }
+    return list;
+  }
+
+  function chooseModule(key) {
+    activeModule = key;
+    for (const item of [...map.children, ...filters.children]) {
+      item.setAttribute("aria-pressed", String(item.dataset.module === key));
+    }
+    renderModule();
+    renderProjects();
+  }
+
+  function renderModule() {
+    const detail = byId("module-detail");
+    const module = modulesByKey.get(activeModule);
+    detail.hidden = !module;
+    detail.open = false;
+    detail.replaceChildren();
+    if (!module) return;
+    detail.dataset.module = module.key;
+    detail.append(
+      node("summary", "查看 " + categoryLabels[module.key] + " 参考架构"),
+      steps(module.layers),
+      node("p", "观察指标　" + module.metrics),
+    );
+  }
+
+
+  const vector = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
+  let diagramObserver;
+
+  function architecture(project) {
+    const design = project.architecture;
+    const box = node("div", undefined, "architecture");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", project.name + " 源码架构图");
+    const arrows = vector("svg");
+    arrows.classList.add("architecture-arrows");
+    arrows.setAttribute("aria-hidden", "true");
+    const cards = new Map();
+    const sourceList = node("ul");
+
+    function addReference(label, path, start, end) {
+      const linkUrl = project.repo + "/blob/" + design.sha + "/" + path + "#L" + start + "-L" + end;
+      const link = source(label, linkUrl);
+      const entry = node("li");
+      entry.append(link, document.createTextNode(" "), node("code", path + ":" + start, "architecture-file"));
+      sourceList.append(entry);
+      return linkUrl;
+    }
+
+    box.append(arrows);
+    for (const ids of design.rows) {
+      const row = node("div", undefined, "architecture-row");
+      if (ids.filter((id) => id !== ".").length === 1) row.classList.add("architecture-row--single");
+      ids.forEach((id, column) => {
+        if (id === ".") return;
+        const [label, description, file, start, end] = design.nodes[id];
+        const path = design.files[file];
+        const url = addReference(label, path, start, end);
+        const link = source("", url);
+        link.className = "architecture-node";
+        link.style.gridColumnStart = row.classList.contains("architecture-row--single") ? "" : String(column + 1);
+        link.title = path + ":" + start;
+        link.setAttribute("aria-label", label + " · " + description + " · 打开源码");
+        link.append(node("strong", label), node("span", description));
+        row.append(link);
+        cards.set(id, link);
+      });
+      box.append(row);
+    }
+
+    for (const [label, file, start, end] of design.extra || []) {
+      addReference(label, design.files[file], start, end);
+    }
+    const references = node("details", undefined, "architecture-references");
+    const commit = source(design.sha.slice(0, 12), project.repo + "/commit/" + design.sha);
+    references.append(node("summary", "全部源码文件与行号"), sourceList);
+    const meta = node("div", undefined, "graph-meta");
+    meta.append(node("span", "点击节点打开源码"), commit);
+    commit.setAttribute("aria-label", "GitHub 固定提交 " + design.sha);
+
+    function drawArrows() {
+      const viewport = box.getBoundingClientRect();
+      if (!viewport.width || !viewport.height) return;
+      arrows.setAttribute("viewBox", "0 0 " + viewport.width + " " + viewport.height);
+      const svgShape = document.createDocumentFragment();
+
+      function addPath(d, edgeClass) {
+        const path = vector("path");
+        path.setAttribute("d", d);
+        if (edgeClass) path.classList.add(edgeClass);
+        svgShape.append(path);
+      }
+
+      const positions = new Map();
+      for (const [id, element] of cards) {
+        const bounds = element.getBoundingClientRect();
+        const left = bounds.left - viewport.left;
+        const top = bounds.top - viewport.top;
+        positions.set(id, {
+          left, top, right: left + bounds.width, bottom: top + bounds.height,
+          x: left + bounds.width / 2, y: top + bounds.height / 2,
+        });
+      }
+
+      for (const edge of design.edges) {
+        const [from, finish] = edge.split(">");
+        const [to, route] = finish.split(":");
+        const a = positions.get(from);
+        const b = positions.get(to);
+        let d, tipX, tipY, directionX = 0, directionY = 0;
+        let edgeClass = route === "A" ? "architecture-association" : "";
+        if (route === "L" || route === "R") {
+          const sign = route === "L" ? 1 : -1;
+          const gutter = route === "L" ? 6 : viewport.width - 6;
+          if (b.top > a.top && Math.abs(a.x - b.x) > 20) {
+            const entry = b.top - 6;
+            tipX = b.x;
+            tipY = b.top - 2;
+            directionY = 1;
+            d = "M" + a[sign > 0 ? "left" : "right"] + " " + a.y +
+              " H" + gutter + " V" + entry + " H" + tipX + " V" + tipY;
+          } else {
+            tipX = sign > 0 ? b.left - 2 : b.right + 2;
+            tipY = b.y;
+            directionX = sign;
+            d = "M" + a[sign > 0 ? "left" : "right"] + " " + a.y +
+              " H" + gutter + " V" + b.y + " H" + tipX;
+          }
+          if (b.top < a.top) edgeClass = "architecture-loop";
+        } else if (Math.abs(a.y - b.y) < 2) {
+          const rightward = b.x > a.x;
+          tipX = rightward ? b.left - 1 : b.right + 1;
+          tipY = b.y;
+          directionX = rightward ? 1 : -1;
+          d = "M" + (rightward ? a.right : a.left) + " " + a.y + " H" + tipX;
+        } else {
+          tipX = b.x;
+          tipY = b.top - 2;
+          directionY = 1;
+          const middle = a.bottom + (tipY - a.bottom) / 2;
+          d = "M" + a.x + " " + a.bottom + " V" + middle + " H" + tipX + " V" + tipY;
+        }
+        addPath(d, edgeClass);
+        if (route !== "A") {
+          const x = tipX - 4 * directionX;
+          const y = tipY - 4 * directionY;
+          addPath("M" + (x - 2.4 * directionY) + " " + (y - 2.4 * directionX) +
+            " L" + tipX + " " + tipY + " L" + (x + 2.4 * directionY) + " " + (y + 2.4 * directionX));
+        }
+      }
+      arrows.replaceChildren(svgShape);
+    }
+
+    diagramObserver?.disconnect();
+    diagramObserver = new ResizeObserver(drawArrows);
+    diagramObserver.observe(box);
+    for (const element of cards.values()) diagramObserver.observe(element);
+
+    const section = node("section");
+    const note = node("p", design.note.replaceAll("`", ""), "architecture-note");
+    section.append(meta, box, note, references);
+    return section;
+  }
+
+  dialog.addEventListener("close", () => diagramObserver?.disconnect());
+
+  function showProject(project) {
+    const body = node("article");
+    body.dataset.module = project.module;
+    const title = node("h2", project.name);
+    title.id = "dialog-title";
+    const highlights = node("dl");
+    for (const [label, description] of project.highlights) {
+      highlights.append(node("dt", label), node("dd", description));
+    }
+    highlights.append(node("dt", "适用场景"), node("dd", project.fit));
+    highlights.append(node("dt", "工程取舍"), node("dd", project.tradeoff));
+    const sources = node("div", undefined, "source-links");
+    sources.append(source("GitHub 源码", project.repo), source(project.docLabel, project.doc));
+    body.append(
+      node("span", project.role, "role"), title, node("p", project.summary),
+      node("h3", "源码架构"), architecture(project),
+      node("h3", "技术亮点"), highlights, sources,
+    );
+    byId("dialog-context").textContent = categoryLabels[project.module];
+    dialogBody.replaceChildren(body);
+    dialog.scrollTop = 0;
+    dialog.showModal();
+  }
+
+  function card(project) {
+    const article = node("article", undefined, "card");
+    article.dataset.module = project.module;
+    const tags = node("ul", undefined, "tags");
+    for (const tag of project.tags) tags.append(node("li", tag));
+    const actions = node("div", undefined, "card-actions");
+    const details = button("源码架构", "detail-button");
+    details.setAttribute("aria-label", "查看 " + project.name + " 源码架构");
+    details.setAttribute("aria-haspopup", "dialog");
+    const arrow = node("span", "↗");
+    arrow.setAttribute("aria-hidden", "true");
+    details.append(arrow);
+    details.addEventListener("click", () => showProject(project));
+    const compareLabel = node("label");
+    const checkbox = node("input");
+    checkbox.type = "checkbox";
+    checkbox.value = project.id;
+    checkbox.setAttribute("aria-label", "对照 " + project.name);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked && selected.size < compareLimit) selected.add(project.id);
+      if (!checkbox.checked) selected.delete(project.id);
+      updateComparison();
+    });
+    compareLabel.append(checkbox, "加入对照");
+    actions.append(details, compareLabel);
+    article.dataset.project = project.id;
+    article.append(node("span", project.role, "role"), node("h5", project.name), node("p", project.summary), tags, actions);
+    return article;
+  }
+
+  function groupMark(module) {
+    const mark = node("span", module.mark, "map-symbol");
+    mark.setAttribute("aria-hidden", "true");
+    return mark;
+  }
+
+  function groupSection(module, matching) {
+    const section = node("section", undefined, "project-group");
+    section.dataset.module = module.key;
+    const title = node("h3", categoryLabels[module.key]);
+    title.id = "group-" + module.key;
+    section.setAttribute("aria-labelledby", title.id);
+    const head = node("header", undefined, "group-head");
+    const copy = node("div");
+    copy.append(title, node("p", module.description));
+    head.append(groupMark(module), copy, node("span", matching.size + " 个项目", "group-count"));
+    section.append(head);
+    for (const [label, ids] of projectGroups[module.key]) {
+      const filtered = ids.filter((id) => matching.has(id));
+      if (!filtered.length) continue;
+      const subgroup = node("div", undefined, "project-subgroup");
+      const grid = node("div", undefined, "project-grid");
+      grid.append(...filtered.map((id) => card(projectsById.get(id))));
+      subgroup.append(node("h4", label), grid);
+      section.append(subgroup);
+    }
+    return section;
+  }
+
+  function renderProjects() {
+    const visible = getVisibleProjects(projects, activeModule, search.value);
+    const module = modulesByKey.get(activeModule);
+    const total = projects.filter((project) => project.module === activeModule).length;
+    byId("count").textContent = visible.length + " / " + total + " 个项目";
+    if (visible.length) {
+      projectList.replaceChildren(groupSection(module, new Set(visible.map((project) => project.id))));
+    } else {
+      const empty = node("div", undefined, "empty");
+      const reset = button("清除搜索");
+      reset.addEventListener("click", () => {
+        search.value = "";
+        renderProjects();
+        search.focus();
+      });
+      empty.append(node("p", "没有符合条件的项目"), reset);
+      projectList.replaceChildren(empty);
+    }
+    updateComparison();
+  }
+
+  function updateComparison() {
+    byId("compare-dock").hidden = selected.size === 0;
+    byId("compare-count").textContent = "已选 " + selected.size + " / " + compareLimit + " 个项目";
+    byId("compare-names").textContent = [...selected].map((id) => projectsById.get(id).name).join(" · ");
+    byId("compare").disabled = selected.size < 2;
+    for (const checkbox of projectList.querySelectorAll("input[type=checkbox]")) {
+      checkbox.checked = selected.has(checkbox.value);
+      checkbox.disabled = !checkbox.checked && selected.size === compareLimit;
+    }
+  }
+
+  function showComparison() {
+    const comparison = [...selected].map((id) => projectsById.get(id));
+    if (comparison.length < 2) return;
+    const title = node("h2", "项目架构对照");
+    title.id = "dialog-title";
+    const scroll = node("div", undefined, "table-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("aria-label", "可横向滚动的对照表");
+    const table = node("table");
+    const head = table.createTHead().insertRow();
+    for (const label of ["维度", ...comparison.map((project) => project.name)]) {
+      const cell = node("th", label);
+      cell.scope = "col";
+      head.append(cell);
+    }
+    const data = [
+      ["职责", (project) => project.role],
+      ["核心链路", (project) => project.flow.join(" → ")],
+      ["技术亮点", (project) => project.highlights.map(([label]) => label).join("、")],
+      ["适用场景", (project) => project.fit],
+      ["工程取舍", (project) => project.tradeoff],
+      ["来源", (project) => source(project.docLabel, project.doc)],
+    ];
+    const body = table.createTBody();
+    for (const [label, getValue] of data) {
+      const row = body.insertRow();
+      const header = node("th", label);
+      header.scope = "row";
+      row.append(header);
+      for (const project of comparison) row.insertCell().append(getValue(project));
+    }
+    scroll.append(table);
+    byId("dialog-context").textContent = comparison.length + " 个项目";
+    dialogBody.replaceChildren(title, scroll);
+    dialog.scrollTop = 0;
+    dialog.showModal();
+  }
+
+  for (const module of modules) {
+    const count = projects.filter((project) => project.module === module.key).length;
+    const filter = button(categoryLabels[module.key]);
+    filter.append(node("small", String(count)));
+    filter.dataset.module = module.key;
+    filter.addEventListener("click", () => chooseModule(module.key));
+    filters.append(filter);
+    const item = button(undefined, "map-item");
+    item.dataset.module = module.key;
+    const text = node("span");
+    text.append(node("strong", categoryLabels[module.key]), node("small", module.question));
+    item.append(groupMark(module), text, node("span", count + " 项　↗", "map-count"));
+    item.addEventListener("click", () => {
+      search.value = "";
+      chooseModule(module.key);
+      filter.focus({ preventScroll: true });
+      byId("catalog").scrollIntoView();
+    });
+    map.append(item);
+  }
+
+  for (const [title, description, examples] of patterns) {
+    const item = node("article", undefined, "pattern");
+    item.append(node("h3", title), node("p", description), node("small", examples));
+    byId("pattern-list").append(item);
+  }
+
+  search.addEventListener("input", renderProjects);
+  byId("compare").addEventListener("click", showComparison);
+  byId("clear-compare").addEventListener("click", () => {
+    selected.clear();
+    updateComparison();
+    projectList.querySelector("input[type=checkbox]")?.focus();
+  });
+  chooseModule(activeModule);
+})();

@@ -1,0 +1,15 @@
+{
+  "name": "agent-stack-atlas",
+  "version": "0.3.1",
+  "private": true,
+  "description": "A visual field guide to open-source agent harnesses, evaluations and inference.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,1963 @@
+{
+  "modules": [
+    {
+      "key": "harness",
+      "name": "Agent Harness",
+      "zh": "Agent Harness 工程",
+      "mark": "H",
+      "question": "模型如何持续行动？",
+      "description": "会话、上下文、工具和执行环境如何配合，让 Agent 完成跨多步任务。",
+      "layers": [
+        [
+          "会话与任务",
+          "接收意图，维护轮次与进度"
+        ],
+        [
+          "上下文与决策",
+          "组织输入，驱动模型和工具循环"
+        ],
+        [
+          "工具与环境",
+          "调用工具，读写工作区"
+        ],
+        [
+          "反馈与恢复",
+          "回传观察结果，记录状态"
+        ]
+      ],
+      "metrics": "会话恢复成功率、工具错误率、任务完成率"
+    },
+    {
+      "key": "evaluation",
+      "name": "Agent 评测",
+      "zh": "大模型 Agent 评测",
+      "mark": "E",
+      "question": "如何证明 Agent 做对了？",
+      "description": "定义任务与试验条件，记录 Agent 轨迹，按可验证规则打分和汇总。",
+      "layers": [
+        [
+          "任务与数据",
+          "描述输入、预期结果与运行环境"
+        ],
+        [
+          "执行与采集",
+          "运行 Agent，记录轨迹与产物"
+        ],
+        [
+          "评分与验证",
+          "检查状态、工具调用或最终结果"
+        ],
+        [
+          "报告与回归",
+          "聚合指标，定位样本差异"
+        ]
+      ],
+      "metrics": "任务通过率、轨迹完整度、重复运行方差"
+    },
+    {
+      "key": "inference",
+      "name": "本地推理",
+      "zh": "本地部署与推理引擎",
+      "mark": "I",
+      "question": "如何高效地产生 token？",
+      "description": "覆盖服务器吞吐、端侧执行与本地运行入口，关注不同部署条件下的工程取舍。",
+      "layers": [
+        [
+          "请求与模型",
+          "处理 API、模型格式与分词"
+        ],
+        [
+          "调度与缓存",
+          "组织批次，分配 KV 缓存"
+        ],
+        [
+          "设备执行",
+          "运行内核，管理模型与设备内存"
+        ],
+        [
+          "流式输出",
+          "采样并返回 token"
+        ]
+      ],
+      "metrics": "首 token 延迟、生成吞吐、峰值显存或统一内存"
+    }
+  ],
+  "projects": [
+    {
+      "module": "harness",
+      "id": "codex",
+      "name": "Codex CLI",
+      "role": "编码 Agent",
+      "repo": "https://github.com/openai/codex",
+      "doc": "https://learn.chatgpt.com/docs/app-server",
+      "docLabel": "App Server 协议",
+      "summary": "Rust 编码 Agent，可从交互 CLI 切入，也可通过 App Server 接入自己的界面。",
+      "flow": [
+        "CLI / 客户端",
+        "Thread 与 Turn",
+        "模型与工具循环",
+        "事件与工作区"
+      ],
+      "highlights": [
+        [
+          "会话协议",
+          "App Server 用 Thread、Turn 和 Item 表达会话、轮次与细粒度活动，客户端可随事件渲染进度。"
+        ],
+        [
+          "执行环境",
+          "代码库把交互界面与核心执行拆开，可从 Rust workspace 沿 CLI、core、app-server 阅读。"
+        ]
+      ],
+      "fit": "需要构建编码产品，或研究 Agent 会话与 UI 的边界。",
+      "tradeoff": "模型、权限和工具能力取决于运行配置。",
+      "tags": [
+        "Rust",
+        "JSON-RPC",
+        "会话"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "codex-rs/core/src/session/handlers.rs",
+          "codex-rs/core/src/tasks/regular.rs",
+          "codex-rs/core/src/session/turn.rs",
+          "codex-rs/core/src/stream_events_utils.rs",
+          "codex-rs/core/src/tools/router.rs"
+        ],
+        "rows": [
+          [
+            ".",
+            "entry",
+            "."
+          ],
+          [
+            ".",
+            "turn",
+            "."
+          ],
+          [
+            ".",
+            "model",
+            "."
+          ],
+          [
+            "tool",
+            "check",
+            "compact"
+          ],
+          [
+            ".",
+            "stop",
+            "."
+          ]
+        ],
+        "nodes": {
+          "entry": [
+            "Session",
+            "接收 Submission",
+            0,
+            715,
+            776
+          ],
+          "turn": [
+            "RegularTask",
+            "建立并运行 Turn",
+            1,
+            140,
+            164
+          ],
+          "model": [
+            "模型采样",
+            "处理流式响应",
+            2,
+            645,
+            687
+          ],
+          "tool": [
+            "ToolRouter",
+            "分派工具调用",
+            4,
+            366,
+            412
+          ],
+          "check": [
+            "Turn 决策",
+            "工具结果与待处理输入",
+            2,
+            687,
+            752
+          ],
+          "compact": [
+            "上下文压缩",
+            "满足阈值时触发",
+            2,
+            798,
+            846
+          ],
+          "stop": [
+            "结束 Turn",
+            "没有后续输入",
+            2,
+            865,
+            918
+          ]
+        },
+        "edges": [
+          "entry>turn",
+          "turn>model",
+          "model>check",
+          "model>tool",
+          "tool>check",
+          "check>compact",
+          "check>stop",
+          "compact>model:R",
+          "check>model:L"
+        ],
+        "note": "输出项携带工具调用时，流事件处理器将工具加入异步执行队列。工具调用或待处理输入可让 Turn 继续，满足条件时会先压缩上下文。",
+        "extra": [
+          [
+            "流事件到工具调用",
+            3,
+            356,
+            397
+          ],
+          [
+            "Turn 如何接收工具输出项",
+            2,
+            3608,
+            3626
+          ]
+        ],
+        "sha": "3837981e8fa0e5d47553deaad61ae3b1711ea36b"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "opencode",
+      "name": "OpenCode",
+      "role": "编码 Agent",
+      "repo": "https://github.com/anomalyco/opencode",
+      "doc": "https://opencode.ai/docs/build/sdk/",
+      "docLabel": "SDK 与客户端／服务端",
+      "summary": "支持多模型提供商的编码 Agent，提供终端等不同操作入口。",
+      "flow": [
+        "客户端",
+        "服务端与会话",
+        "Provider / 工具",
+        "事件返回"
+      ],
+      "highlights": [
+        [
+          "客户端／服务端",
+          "服务端提供可编程 API，SDK 封装调用与事件订阅，便于替换或增加界面。"
+        ],
+        [
+          "模型与工具配置",
+          "支持配置提供商、Agent 与权限规则，便于研究可替换的模型接入。"
+        ]
+      ],
+      "fit": "需要跨模型提供商的本地编码工具，或希望自定义交互客户端。",
+      "tradeoff": "提供商能力存在差异，工具调用行为需要按模型验证。",
+      "tags": [
+        "TypeScript",
+        "多模型",
+        "SDK"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "packages/core/src/session/session.ts",
+          "packages/core/src/session/inbox.ts",
+          "packages/core/src/session/execution.ts",
+          "packages/core/src/session/runner/step.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "entry",
+            "."
+          ],
+          [
+            ".",
+            "inbox",
+            "."
+          ],
+          [
+            ".",
+            "exec",
+            "."
+          ],
+          [
+            ".",
+            "model",
+            "."
+          ],
+          [
+            "tool",
+            "decision",
+            "compact"
+          ],
+          [
+            ".",
+            "bus",
+            "."
+          ]
+        ],
+        "nodes": {
+          "entry": [
+            "Session.prompt",
+            "准备并接收输入",
+            0,
+            166,
+            203
+          ],
+          "inbox": [
+            "SessionInbox",
+            "登记请求并发布收件箱事件",
+            1,
+            179,
+            214
+          ],
+          "exec": [
+            "SessionExecution",
+            "唤醒执行器并 drain",
+            2,
+            110,
+            148
+          ],
+          "model": [
+            "Runner Step",
+            "消费 Provider 流",
+            3,
+            136,
+            175
+          ],
+          "tool": [
+            "工具执行",
+            "先发布 Tool.Called",
+            3,
+            122,
+            169
+          ],
+          "decision": [
+            "Step Outcome",
+            "继续、结束或重试",
+            3,
+            332,
+            346
+          ],
+          "compact": [
+            "上下文压缩",
+            "条件满足时处理溢出",
+            3,
+            195,
+            218
+          ],
+          "bus": [
+            "Bus",
+            "发布执行结果",
+            2,
+            223,
+            232
+          ]
+        },
+        "edges": [
+          "entry>inbox",
+          "inbox>exec",
+          "exec>model",
+          "model>tool",
+          "model>decision",
+          "tool>decision",
+          "model>compact",
+          "compact>exec:R",
+          "decision>exec:L",
+          "decision>bus"
+        ],
+        "note": "请求先进入持久化收件箱。默认唤醒执行器，`resume: false` 时只接收请求。遇到上下文溢出，且尚无持久化输出等条件成立时，当前 Step 可请求压缩。",
+        "sha": "27c54ed770fcbbafb0f80b4f1a456f0a8e1422da"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "deepagents",
+      "name": "Deep Agents",
+      "role": "Harness SDK",
+      "repo": "https://github.com/langchain-ai/deepagents",
+      "doc": "https://docs.langchain.com/oss/python/deepagents/overview",
+      "docLabel": "官方架构概览",
+      "summary": "基于 LangGraph 运行能力的通用 Harness，将任务规划、文件系统和子 Agent 封装为可组合能力。",
+      "flow": [
+        "Agent 输入",
+        "规划与上下文",
+        "文件系统 / 子 Agent",
+        "LangGraph 执行"
+      ],
+      "highlights": [
+        [
+          "上下文管理",
+          "通过文件系统工具读写工作材料，长输出可以转移到文件并按需读取。"
+        ],
+        [
+          "子 Agent 隔离",
+          "子 Agent 用独立上下文处理子任务，把结果摘要返回给主 Agent。"
+        ]
+      ],
+      "fit": "搭建通用研究或文档 Agent，且希望保留可扩展的执行模型。",
+      "tradeoff": "实际持久化、存储和运行环境取决于所选后端与配置。",
+      "tags": [
+        "Python",
+        "LangGraph",
+        "上下文管理"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "libs/deepagents/deepagents/graph.py",
+          "libs/deepagents/deepagents/middleware/subagents.py",
+          "libs/deepagents/deepagents/backends/state.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "factory",
+            "."
+          ],
+          [
+            ".",
+            "graph",
+            "."
+          ],
+          [
+            "fs",
+            "sub",
+            "summary"
+          ],
+          [
+            "state",
+            "child",
+            "."
+          ]
+        ],
+        "nodes": {
+          "factory": [
+            "create_deep_agent",
+            "装配模型、工具和中间件",
+            0,
+            296,
+            335
+          ],
+          "graph": [
+            "create_agent",
+            "生成 LangGraph CompiledStateGraph",
+            0,
+            1027,
+            1040
+          ],
+          "fs": [
+            "FilesystemMiddleware",
+            "向主 Agent 提供文件工具",
+            0,
+            925,
+            930
+          ],
+          "sub": [
+            "SubAgentMiddleware",
+            "通过 task 工具委派",
+            1,
+            741,
+            759
+          ],
+          "summary": [
+            "Summarization",
+            "为对话上下文装配摘要策略",
+            0,
+            942,
+            956
+          ],
+          "state": [
+            "StateBackend",
+            "把文件存进图状态",
+            2,
+            38,
+            50
+          ],
+          "child": [
+            "子 Agent",
+            "以独立消息上下文执行",
+            1,
+            923,
+            951
+          ]
+        },
+        "edges": [
+          "factory>graph",
+          "graph>fs",
+          "graph>sub",
+          "graph>summary",
+          "fs>state",
+          "sub>child"
+        ],
+        "note": "三条支路表示挂载在 Agent 图上的中间件。`StateBackend` 是可选后端之一，子 Agent 由 `task` 工具按需触发。",
+        "extra": [
+          [
+            "子 Agent 调用适配",
+            1,
+            701,
+            731
+          ]
+        ],
+        "sha": "9a5d8c816c9585c313ee4a258c74093ddaf8484d"
+      }
+    },
+    {
+      "module": "harness",
+      "id": "openhands",
+      "name": "OpenHands Software Agent SDK",
+      "role": "Harness SDK",
+      "repo": "https://github.com/OpenHands/software-agent-sdk",
+      "doc": "https://docs.openhands.dev/sdk/arch/overview",
+      "docLabel": "SDK 架构",
+      "summary": "针对软件工程任务，拆分 Agent、Conversation、Workspace 与工具。",
+      "flow": [
+        "任务与 Agent",
+        "Conversation 状态",
+        "工具与 Workspace",
+        "模型与事件"
+      ],
+      "highlights": [
+        [
+          "清晰的执行边界",
+          "Conversation 管理交互推进，Workspace 抽象 Agent 操作的环境。"
+        ],
+        [
+          "环境可替换",
+          "SDK 将工具动作和运行环境解耦，可对照本地与远程工作区的实现。"
+        ]
+      ],
+      "fit": "面向真实仓库运行编码任务，需要自定义工具或工作区。",
+      "tradeoff": "远程运行需自行处理环境生命周期、凭证和资源成本。",
+      "tags": [
+        "Python",
+        "Workspace",
+        "编码"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "openhands-sdk/openhands/sdk/conversation/impl/local_conversation.py",
+          "openhands-sdk/openhands/sdk/agent/agent.py",
+          "openhands-sdk/openhands/sdk/conversation/impl/remote_conversation.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "local",
+            "."
+          ],
+          [
+            ".",
+            "step",
+            "."
+          ],
+          [
+            "pending",
+            "model",
+            "condense"
+          ],
+          [
+            ".",
+            "confirm",
+            "."
+          ],
+          [
+            ".",
+            "event",
+            "tools"
+          ]
+        ],
+        "nodes": {
+          "local": [
+            "LocalConversation.run",
+            "持有状态并推进 Agent",
+            0,
+            2698,
+            2722
+          ],
+          "step": [
+            "Agent.step",
+            "检查待执行动作",
+            1,
+            845,
+            876
+          ],
+          "pending": [
+            "待执行动作",
+            "确认后先处理已有动作",
+            1,
+            865,
+            875
+          ],
+          "model": [
+            "LLM.generate",
+            "用 Conversation 状态采样",
+            1,
+            943,
+            957
+          ],
+          "condense": [
+            "Condenser",
+            "必要时先发出压缩事件",
+            1,
+            897,
+            911
+          ],
+          "confirm": [
+            "动作授权",
+            "需要确认时暂停",
+            1,
+            1376,
+            1386
+          ],
+          "tools": [
+            "Workspace 工具",
+            "执行 ActionEvent",
+            1,
+            1697,
+            1739
+          ],
+          "event": [
+            "Conversation 事件",
+            "由动作执行与回调推进",
+            1,
+            777,
+            802
+          ]
+        },
+        "edges": [
+          "local>step",
+          "step>pending",
+          "step>model",
+          "step>condense",
+          "model>confirm",
+          "confirm>tools",
+          "tools>event",
+          "event>local:L",
+          "pending>event:L"
+        ],
+        "note": "本地路径在 `LocalConversation` 内推进。需要用户确认时暂停，后续执行先处理挂起动作。远程客户端通过 WebSocket 获取服务端事件。",
+        "extra": [
+          [
+            "本地循环调用 Agent.step",
+            0,
+            2780,
+            2820
+          ],
+          [
+            "远程客户端 WebSocket 事件",
+            2,
+            1219,
+            1238
+          ]
+        ],
+        "sha": "8c182e7b01f032c3571ed4d0e485c8a66d43975e"
+      }
+    },
+    {
+      "module": "evaluation",
+      "id": "inspect-ai",
+      "name": "Inspect AI",
+      "role": "任务执行框架",
+      "repo": "https://github.com/UKGovernmentBEIS/inspect_ai",
+      "doc": "https://inspect.aisi.org.uk/tasks.html",
+      "docLabel": "Tasks、Solvers 与 Scorers",
+      "summary": "用结构化任务组织数据、执行逻辑与评分，适合复杂 Agent 实验。",
+      "flow": [
+        "Dataset",
+        "Solver / Agent",
+        "Scorer",
+        "日志与指标"
+      ],
+      "highlights": [
+        [
+          "Task 组合",
+          "以数据集、Solver、Scorer 为核心定义，执行与评分可以独立替换。"
+        ],
+        [
+          "结果与过程",
+          "可以结合工具轨迹回溯执行过程，并用最终状态、规则或模型裁判评分。"
+        ]
+      ],
+      "fit": "需要可配置的 Agent 评测流程和样本执行轨迹。",
+      "tradeoff": "环境、采样参数和评分版本需要一起固定才能比较结果。",
+      "tags": [
+        "Python",
+        "Solver",
+        "Scorer"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "src/inspect_ai/_eval/eval.py",
+          "src/inspect_ai/_eval/task/run.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "eval",
+            "."
+          ],
+          [
+            ".",
+            "task",
+            "."
+          ],
+          [
+            ".",
+            "sample",
+            "."
+          ],
+          [
+            ".",
+            "solver",
+            "."
+          ],
+          [
+            ".",
+            "score",
+            "."
+          ],
+          [
+            ".",
+            "log",
+            "."
+          ]
+        ],
+        "nodes": {
+          "eval": [
+            "eval()",
+            "公开评测入口",
+            0,
+            140,
+            157
+          ],
+          "task": [
+            "eval_run → task_run",
+            "调度评测任务",
+            0,
+            1159,
+            1178
+          ],
+          "sample": [
+            "Sample Scheduler",
+            "并发驱动单个样本",
+            1,
+            2398,
+            2409
+          ],
+          "solver": [
+            "Solver Plan",
+            "调用 plan(state, generate)",
+            1,
+            3468,
+            3485
+          ],
+          "score": [
+            "Scorer",
+            "对状态和样本 Target 打分",
+            1,
+            3727,
+            3745
+          ],
+          "log": [
+            "Sample Log",
+            "记录样本结果",
+            1,
+            3927,
+            3950
+          ]
+        },
+        "edges": [
+          "eval>task",
+          "task>sample",
+          "sample>solver",
+          "solver>score",
+          "score>log"
+        ],
+        "note": "Solver 负责产生任务状态，Scorer 消费该状态和目标值。样本调度及日志记录由评测运行器管理。",
+        "extra": [
+          [
+            "单样本入口",
+            1,
+            2828,
+            2865
+          ]
+        ],
+        "sha": "0a915cb47c4c8bd172225399b8af29888dbd7422"
+      }
+    },
+    {
+      "module": "evaluation",
+      "id": "promptfoo",
+      "name": "Promptfoo",
+      "role": "配置驱动回归",
+      "repo": "https://github.com/promptfoo/promptfoo",
+      "doc": "https://www.promptfoo.dev/docs/configuration/guide/",
+      "docLabel": "评测配置参考",
+      "summary": "通过配置组合测试样本、待测端点和断言，适合把 LLM 行为检查纳入 CI。",
+      "flow": [
+        "Prompts / Tests",
+        "Providers",
+        "Assertions",
+        "结果矩阵"
+      ],
+      "highlights": [
+        [
+          "组合对照",
+          "可在同一批用例上对比不同提示词或提供商，复用测试定义。"
+        ],
+        [
+          "声明式断言",
+          "将精确匹配、结构校验或评分规则写入配置，降低回归评测接入成本。"
+        ]
+      ],
+      "fit": "需要快速建立模型、提示词或应用端点的回归矩阵。",
+      "tradeoff": "多步 Agent 的轨迹和环境状态需由被测系统提供或扩展采集。",
+      "tags": [
+        "YAML",
+        "Assertions",
+        "CI"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "src/node/evaluateTestSuite.ts",
+          "src/evaluator/engine.ts",
+          "src/evaluator/runEval.ts",
+          "src/assertions/index.ts"
+        ],
+        "rows": [
+          [
+            ".",
+            "suite",
+            "."
+          ],
+          [
+            ".",
+            "matrix",
+            "."
+          ],
+          [
+            ".",
+            "provider",
+            "."
+          ],
+          [
+            "inline",
+            "grade",
+            "deferred"
+          ],
+          [
+            ".",
+            "persist",
+            "."
+          ]
+        ],
+        "nodes": {
+          "suite": [
+            "Node evaluate()",
+            "注入 Node Evaluator Runtime",
+            0,
+            14,
+            44
+          ],
+          "matrix": [
+            "Evaluator Engine",
+            "展开 providers、prompts 与 tests",
+            1,
+            3902,
+            3926
+          ],
+          "provider": [
+            "Provider.callApi",
+            "运行单个评测组合",
+            2,
+            679,
+            729
+          ],
+          "inline": [
+            "即刻评分",
+            "同一步等待判定",
+            2,
+            1159,
+            1174
+          ],
+          "grade": [
+            "runAssertions",
+            "运行一组测试断言",
+            3,
+            754,
+            789
+          ],
+          "deferred": [
+            "延后评分",
+            "登记 grading promise",
+            2,
+            1136,
+            1156
+          ],
+          "persist": [
+            "Eval Row",
+            "汇总并写入结果",
+            1,
+            2483,
+            2525
+          ]
+        },
+        "edges": [
+          "suite>matrix",
+          "matrix>provider",
+          "provider>inline",
+          "provider>deferred",
+          "inline>grade",
+          "deferred>grade",
+          "grade>persist"
+        ],
+        "note": "每个组合先发起 Provider 请求，再根据配置立即评分或登记异步评分。续跑时，评测引擎可过滤已有结果的组合。",
+        "extra": [
+          [
+            "续跑过滤",
+            1,
+            1800,
+            1817
+          ],
+          [
+            "Engine 调用 runEvalInternal",
+            1,
+            2431,
+            2464
+          ]
+        ],
+        "sha": "68ed6c1c243159a0c808ebb6bd18524325c9cee7"
+      }
+    },
+    {
+      "module": "evaluation",
+      "id": "deepeval",
+      "name": "DeepEval",
+      "role": "Python 指标库",
+      "repo": "https://github.com/confident-ai/deepeval",
+      "doc": "https://deepeval.com/docs/metrics-tool-correctness",
+      "docLabel": "Tool Correctness 指标",
+      "summary": "以测试用例、指标与断言组织 LLM 应用质量测试，可以进入现有 Python 测试流程。",
+      "flow": [
+        "Test Case",
+        "输出 / 工具调用",
+        "Metric",
+        "断言与报告"
+      ],
+      "highlights": [
+        [
+          "工具正确性",
+          "将实际工具调用与预期调用比较，可评估工具选择等行为。"
+        ],
+        [
+          "任务完成度",
+          "任务完成度指标适合用在最终结果质量检查，能和工具调用检查搭配。"
+        ]
+      ],
+      "fit": "已有 Python 测试体系，需要按指标检查输出与部分 Agent 行为。",
+      "tradeoff": "模型裁判要用人工标注样本校准，工具轨迹需由调用方采集与传入。",
+      "tags": [
+        "Python",
+        "pytest",
+        "工具评测"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "deepeval/evaluate/evaluate.py",
+          "deepeval/evaluate/execute/e2e.py",
+          "deepeval/evaluate/execute/agentic.py",
+          "deepeval/test_run/test_run.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "entry",
+            "."
+          ],
+          [
+            "sync",
+            ".",
+            "async"
+          ],
+          [
+            ".",
+            "measure",
+            "."
+          ],
+          [
+            ".",
+            "report",
+            "."
+          ]
+        ],
+        "nodes": {
+          "entry": [
+            "evaluate()",
+            "接收 Test Cases 与 Metrics",
+            0,
+            221,
+            250
+          ],
+          "sync": [
+            "同步执行",
+            "execute_test_cases",
+            1,
+            155,
+            169
+          ],
+          "async": [
+            "异步执行",
+            "a_execute_test_cases",
+            1,
+            494,
+            509
+          ],
+          "measure": [
+            "Metrics",
+            "为测试用例执行所选指标",
+            1,
+            768,
+            809
+          ],
+          "report": [
+            "TestRun / Report",
+            "汇总并输出测试结果",
+            0,
+            300,
+            337
+          ]
+        },
+        "edges": [
+          "entry>sync",
+          "entry>async",
+          "sync>measure",
+          "async>measure",
+          "measure>report"
+        ],
+        "note": "图中是 `evaluate()` 的端到端测试用例主路径。框架还提供 agentic trace 路径，可按 Trace 或 Span 执行指标。",
+        "extra": [
+          [
+            "同步／异步选择",
+            0,
+            285,
+            309
+          ],
+          [
+            "Trace / Span 指标",
+            2,
+            364,
+            443
+          ],
+          [
+            "TestRunManager",
+            3,
+            484,
+            516
+          ]
+        ],
+        "sha": "d21b6984de6153efb631b17aefe9c5aa8af4b53b"
+      }
+    },
+    {
+      "module": "evaluation",
+      "id": "harbor",
+      "name": "Harbor",
+      "role": "环境型基准运行器",
+      "repo": "https://github.com/harbor-framework/harbor",
+      "doc": "https://docs.harborframework.com/tasks/overview",
+      "docLabel": "任务目录规范",
+      "summary": "将任务说明、环境和验证脚本打包，适合检验 Agent 真实操作后的产物。",
+      "flow": [
+        "任务定义",
+        "隔离环境",
+        "Agent Trial",
+        "Verifier / Reward"
+      ],
+      "highlights": [
+        [
+          "环境可复用",
+          "任务目录把指令、环境、测试放在一起，便于重放相同任务。"
+        ],
+        [
+          "产物验证",
+          "验证器根据运行后的环境或产物决定结果，适合终端任务和可自动检查的工作。"
+        ]
+      ],
+      "fit": "评估编码或终端 Agent 在可重建环境中能否完成端到端任务。",
+      "tradeoff": "环境启动比纯文本评测更重，需要管理镜像、并发额度和任务依赖。",
+      "tags": [
+        "Trial",
+        "环境",
+        "Verifier"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "src/harbor/job.py",
+          "src/harbor/trial/trial.py",
+          "src/harbor/trial/multi_step.py",
+          "src/harbor/verifier/verifier.py",
+          "src/harbor/trial/single_step.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "job",
+            "."
+          ],
+          [
+            ".",
+            "trial",
+            "."
+          ],
+          [
+            ".",
+            "agent",
+            "."
+          ],
+          [
+            ".",
+            "verify",
+            "."
+          ],
+          [
+            "shared",
+            ".",
+            "separate"
+          ],
+          [
+            ".",
+            "reward",
+            "."
+          ]
+        ],
+        "nodes": {
+          "job": [
+            "Job.run",
+            "将任务分发为 Trial",
+            0,
+            1107,
+            1169
+          ],
+          "trial": [
+            "Trial.run",
+            "准备 Agent 环境",
+            1,
+            609,
+            665
+          ],
+          "agent": [
+            "MultiStepTrial",
+            "运行 Agent 并收集产物",
+            2,
+            103,
+            140
+          ],
+          "verify": [
+            "Verifier 路由",
+            "依据步骤配置选择运行环境",
+            1,
+            893,
+            929
+          ],
+          "shared": [
+            "共享环境",
+            "在 Agent 环境中验证",
+            1,
+            923,
+            935
+          ],
+          "separate": [
+            "独立环境",
+            "将产物交给独立验证环境",
+            1,
+            913,
+            922
+          ],
+          "reward": [
+            "VerifierResult",
+            "读取 reward.json 或 reward.txt",
+            3,
+            296,
+            310
+          ]
+        },
+        "edges": [
+          "job>trial",
+          "trial>agent",
+          "agent>verify",
+          "verify>shared",
+          "verify>separate",
+          "shared>reward",
+          "separate>reward"
+        ],
+        "note": "图中展开多步骤 Trial 的验证路径。`install_only` 只执行准备阶段。常规 Trial 会收集产物并按配置选择共享或独立验证环境。",
+        "extra": [
+          [
+            "单步骤 Trial",
+            4,
+            38,
+            70
+          ]
+        ],
+        "sha": "fc5ab8eb8466df650614aba27e0516d52c20212e"
+      }
+    },
+    {
+      "module": "inference",
+      "id": "vllm",
+      "name": "vLLM",
+      "role": "服务器推理引擎",
+      "repo": "https://github.com/vllm-project/vllm",
+      "doc": "https://docs.vllm.ai/en/stable/design/arch_overview/",
+      "docLabel": "架构与进程模型",
+      "summary": "面向自建 GPU 服务的高吞吐推理引擎。",
+      "flow": [
+        "API Server",
+        "Engine Core",
+        "GPU Workers",
+        "Token 输出"
+      ],
+      "highlights": [
+        [
+          "引擎进程分离",
+          "Engine Core 负责调度、管理 KV cache，并协调 GPU Workers 执行模型。"
+        ],
+        [
+          "调度与缓存",
+          "连续批处理和分页式 KV 缓存管理适合研究并发吞吐与显存利用率。"
+        ]
+      ],
+      "fit": "部署有并发量的模型服务，或对照研究调度与显存管理。",
+      "tradeoff": "具体吞吐取决于 GPU、模型、量化、上下文长度与并发分布。",
+      "tags": [
+        "KV Cache",
+        "GPU",
+        "Continuous Batching"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "vllm/entrypoints/openai/chat_completion/serving.py",
+          "vllm/v1/engine/async_llm.py",
+          "vllm/v1/engine/core.py",
+          "vllm/v1/worker/gpu_worker.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "api",
+            "."
+          ],
+          [
+            ".",
+            "async",
+            "."
+          ],
+          [
+            ".",
+            "core",
+            "."
+          ],
+          [
+            "scheduler",
+            "worker",
+            "sample"
+          ],
+          [
+            ".",
+            "out",
+            "."
+          ]
+        ],
+        "nodes": {
+          "api": [
+            "OpenAI Chat API",
+            "接收并校验请求",
+            0,
+            290,
+            320
+          ],
+          "async": [
+            "AsyncLLM",
+            "通过 Core Client 提交请求",
+            1,
+            599,
+            620
+          ],
+          "core": [
+            "EngineCore.step",
+            "驱动一次模型迭代",
+            2,
+            712,
+            742
+          ],
+          "scheduler": [
+            "Scheduler",
+            "决定本轮处理的 token",
+            2,
+            718,
+            725
+          ],
+          "worker": [
+            "GPUWorker",
+            "委派给 GPU Model Runner",
+            3,
+            1526,
+            1562
+          ],
+          "sample": [
+            "Sampler",
+            "执行结果为空时单独采样",
+            2,
+            725,
+            730
+          ],
+          "out": [
+            "Scheduler 输出",
+            "更新请求并返回本轮输出",
+            2,
+            733,
+            742
+          ]
+        },
+        "edges": [
+          "api>async",
+          "async>core",
+          "core>scheduler",
+          "scheduler>worker",
+          "worker>sample",
+          "worker>out",
+          "sample>out"
+        ],
+        "note": "图中展开 V1 的单步路径。API 前端通过 AsyncLLM 提交请求，Engine Core 负责调度，GPU Worker 负责模型执行。API 最终选择流式输出或聚合响应。",
+        "extra": [
+          [
+            "流式与非流式分流",
+            0,
+            405,
+            449
+          ],
+          [
+            "Model Runner 选择",
+            3,
+            621,
+            658
+          ]
+        ],
+        "sha": "6ad34a8a56e749f69a6a74926d6b3a63d006a3d5"
+      }
+    },
+    {
+      "module": "inference",
+      "id": "sglang",
+      "name": "SGLang",
+      "role": "服务器推理引擎",
+      "repo": "https://github.com/sgl-project/sglang",
+      "doc": "https://docs.sglang.io/",
+      "docLabel": "官方文档",
+      "summary": "将高性能模型服务与前缀复用结合，适合研究共享上下文的推理负载。",
+      "flow": [
+        "API / Tokenizer",
+        "Scheduler",
+        "RadixAttention / KV",
+        "Model Runner"
+      ],
+      "highlights": [
+        [
+          "RadixAttention",
+          "用 radix tree 组织可复用的前缀 KV，后续相同前缀的请求可复用已计算的部分。"
+        ],
+        [
+          "部署策略",
+          "可按模型和负载研究并行机制，以及 prefill 和 decode 的资源分配。"
+        ]
+      ],
+      "fit": "对重复 system prompt、多轮对话或高吞吐服务做性能实验。",
+      "tradeoff": "可复用前缀比例、并发与显存预算会影响收益。",
+      "tags": [
+        "RadixAttention",
+        "KV Cache",
+        "GPU"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "python/sglang/srt/entrypoints/http_server.py",
+          "python/sglang/srt/managers/tokenizer_manager.py",
+          "python/sglang/srt/managers/scheduler.py",
+          "python/sglang/srt/managers/tp_worker.py",
+          "python/sglang/srt/managers/detokenizer_manager.py",
+          "python/sglang/srt/mem_cache/radix_cache.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "http",
+            "."
+          ],
+          [
+            ".",
+            "tokenizer",
+            "."
+          ],
+          [
+            "cache",
+            "scheduler",
+            "."
+          ],
+          [
+            ".",
+            "worker",
+            "."
+          ],
+          [
+            ".",
+            "result",
+            "."
+          ],
+          [
+            ".",
+            "decoder",
+            "."
+          ]
+        ],
+        "nodes": {
+          "http": [
+            "HTTP /generate",
+            "触发 TokenizerManager",
+            0,
+            965,
+            1004
+          ],
+          "tokenizer": [
+            "TokenizerManager",
+            "编码并提交请求",
+            1,
+            1153,
+            1188
+          ],
+          "scheduler": [
+            "Scheduler",
+            "选择 Batch 并执行",
+            2,
+            2280,
+            2314
+          ],
+          "cache": [
+            "RadixCache",
+            "查询可复用的前缀 KV",
+            5,
+            408,
+            434
+          ],
+          "worker": [
+            "TP Worker",
+            "调用 Model Runner",
+            3,
+            706,
+            742
+          ],
+          "decoder": [
+            "DetokenizerManager",
+            "解码后将结果送回前端",
+            4,
+            164,
+            173
+          ],
+          "result": [
+            "Scheduler 输出",
+            "处理 Batch 结果",
+            2,
+            6162,
+            6192
+          ]
+        },
+        "edges": [
+          "http>tokenizer",
+          "tokenizer>scheduler",
+          "scheduler>cache:A",
+          "scheduler>worker",
+          "worker>result",
+          "result>decoder",
+          "decoder>tokenizer:R"
+        ],
+        "note": "Scheduler 批次执行后交给结果处理路径。Detokenizer 接收输出，解码后送回 TokenizerManager。RadixCache 是可选的前缀缓存实现。",
+        "extra": [
+          [
+            "Tokenizer → Scheduler IPC",
+            1,
+            891,
+            915
+          ],
+          [
+            "Scheduler → Worker",
+            2,
+            5825,
+            5857
+          ],
+          [
+            "Scheduler 接入前缀缓存",
+            2,
+            686,
+            701
+          ]
+        ],
+        "sha": "01bf6252265dd37b0e15ab2efef555b0d3461000"
+      }
+    },
+    {
+      "module": "inference",
+      "id": "llama-cpp",
+      "name": "llama.cpp",
+      "role": "跨平台推理引擎",
+      "repo": "https://github.com/ggml-org/llama.cpp",
+      "doc": "https://github.com/ggml-org/llama.cpp#llama-server",
+      "docLabel": "llama.cpp 与 HTTP Server",
+      "summary": "C/C++ 本地推理实现，可通过 GGUF 量化模型在多种硬件上运行。",
+      "flow": [
+        "GGUF / 请求",
+        "llama.cpp Runtime",
+        "GGML 后端",
+        "CLI / HTTP 输出"
+      ],
+      "highlights": [
+        [
+          "模型与量化",
+          "GGUF 将权重和模型元数据打包，便于按不同内存预算分发量化模型。"
+        ],
+        [
+          "硬件后端",
+          "支持 CPU、Metal、CUDA 等后端，部分平台可把计算分配到 CPU 与 GPU。"
+        ]
+      ],
+      "fit": "在 Mac、CPU 主机或显存有限的设备上运行量化模型。",
+      "tradeoff": "对照实验需固定模型格式、量化等级、后端和设备卸载策略。",
+      "tags": [
+        "C++",
+        "GGUF",
+        "Metal"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "tools/server/server.cpp",
+          "tools/server/server-context.cpp",
+          "src/llama-context.cpp"
+        ],
+        "rows": [
+          [
+            ".",
+            "http",
+            "."
+          ],
+          [
+            ".",
+            "queue",
+            "."
+          ],
+          [
+            ".",
+            "slots",
+            "."
+          ],
+          [
+            ".",
+            "ctx",
+            "."
+          ],
+          [
+            "return",
+            ".",
+            "ggml"
+          ]
+        ],
+        "nodes": {
+          "http": [
+            "llama-server HTTP",
+            "注册 /v1/chat/completions",
+            0,
+            174,
+            190
+          ],
+          "queue": [
+            "Server Task Queue",
+            "为请求构造推理任务",
+            1,
+            6015,
+            6033
+          ],
+          "slots": [
+            "server_context",
+            "组织 Slots 和 Batch",
+            1,
+            3540,
+            3584
+          ],
+          "ctx": [
+            "llama_context::decode",
+            "通过 llama_process 进入解码",
+            2,
+            5206,
+            5210
+          ],
+          "ggml": [
+            "GGML Backend",
+            "调度计算图到配置的后端",
+            2,
+            3145,
+            3171
+          ],
+          "return": [
+            "post_decode",
+            "处理批次结果并返回",
+            1,
+            3631,
+            3666
+          ]
+        },
+        "edges": [
+          "http>queue",
+          "queue>slots",
+          "slots>ctx",
+          "ctx>ggml",
+          "ggml>return",
+          "return>slots:L"
+        ],
+        "note": "HTTP Server 将活跃请求组织为 Batch。解码调用经过 `llama_process`，由 GGML 后端调度计算图。结果处理后，下一轮继续推进仍活跃的 Slots。",
+        "extra": [
+          [
+            "Server 调用解码",
+            1,
+            4663,
+            4678
+          ],
+          [
+            "计算图调用",
+            2,
+            1870,
+            1888
+          ]
+        ],
+        "sha": "d4adfb478e8f217a971686ed37a8cedd7c9cc7dd"
+      }
+    },
+    {
+      "module": "inference",
+      "id": "ollama",
+      "name": "Ollama",
+      "role": "本地运行与模型管理",
+      "repo": "https://github.com/ollama/ollama",
+      "doc": "https://docs.ollama.com/modelfile",
+      "docLabel": "Modelfile 参考",
+      "summary": "提供模型获取、启动与 API 调用入口，简化本机运行流程。",
+      "flow": [
+        "CLI / HTTP API",
+        "模型管理",
+        "模型 Runner",
+        "流式返回"
+      ],
+      "highlights": [
+        [
+          "模型配方",
+          "用 Modelfile 保存模型来源与运行参数，便于共享应用运行配方。"
+        ],
+        [
+          "统一入口",
+          "模型管理与 API 由上层提供，具体执行交给适配的运行组件。"
+        ]
+      ],
+      "fit": "团队快速搭建开发机上的本地模型服务。",
+      "tradeoff": "底层实现随模型和版本变化，性能比较时需记录实际运行组件。",
+      "tags": [
+        "Modelfile",
+        "本地 API",
+        "模型管理"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "server/routes.go",
+          "server/sched.go",
+          "llm/server.go",
+          "llm/llama_server.go"
+        ],
+        "rows": [
+          [
+            ".",
+            "api",
+            "."
+          ],
+          [
+            ".",
+            "sched",
+            "."
+          ],
+          [
+            "reuse",
+            ".",
+            "spawn"
+          ],
+          [
+            ".",
+            "rpc",
+            "."
+          ],
+          [
+            "json",
+            ".",
+            "stream"
+          ]
+        ],
+        "nodes": {
+          "api": [
+            "GenerateHandler",
+            "接收 /api/generate",
+            0,
+            308,
+            332
+          ],
+          "sched": [
+            "Scheduler",
+            "选择可用的 Runner",
+            1,
+            235,
+            259
+          ],
+          "reuse": [
+            "复用 Runner",
+            "已有兼容模型时使用",
+            1,
+            247,
+            253
+          ],
+          "spawn": [
+            "启动 llama-server",
+            "独立本地子进程",
+            3,
+            478,
+            506
+          ],
+          "rpc": [
+            "Runner Completion",
+            "调用本机 /v1/chat/completions",
+            3,
+            2137,
+            2154
+          ],
+          "json": [
+            "JSON",
+            "非流式聚合返回",
+            0,
+            891,
+            897
+          ],
+          "stream": [
+            "NDJSON",
+            "流式返回",
+            0,
+            2639,
+            2665
+          ]
+        },
+        "edges": [
+          "api>sched",
+          "sched>reuse",
+          "sched>spawn",
+          "reuse>rpc",
+          "spawn>rpc",
+          "rpc>json",
+          "rpc>stream"
+        ],
+        "note": "此提交的 GGUF 路径由 Ollama 管理模型和 Runner 生命周期，推理由独立 `llama-server` 进程完成。已有兼容 Runner 时直接复用。",
+        "extra": [
+          [
+            "调度器创建 Runner",
+            1,
+            607,
+            631
+          ],
+          [
+            "GGUF Runner 工厂",
+            2,
+            101,
+            119
+          ],
+          [
+            "GenerateHandler 调用 Completion",
+            0,
+            754,
+            772
+          ]
+        ],
+        "sha": "83931ae4ee5d076569667582edf7fc2d53491623"
+      }
+    },
+    {
+      "module": "inference",
+      "id": "mlx-lm",
+      "name": "MLX LM",
+      "role": "Apple Silicon 推理工具链",
+      "repo": "https://github.com/ml-explore/mlx-lm",
+      "doc": "https://github.com/ml-explore/mlx-lm",
+      "docLabel": "MLX LM 官方 README",
+      "summary": "基于 MLX 的语言模型工具链，支持在 Apple Silicon 上加载、量化和生成。",
+      "flow": [
+        "模型 / Tokenizer",
+        "MLX 模型加载",
+        "Prompt cache / 生成",
+        "CLI / Python API"
+      ],
+      "highlights": [
+        [
+          "统一内存平台",
+          "MLX 面向 Apple Silicon，适合研究 Mac 上的本地模型推理。"
+        ],
+        [
+          "前缀缓存",
+          "支持保存和复用预计算的 prompt cache，可用于重复长上下文的实验。"
+        ]
+      ],
+      "fit": "需要在 Mac 上做本地生成、量化或者前缀缓存实验。",
+      "tradeoff": "评估内存与性能时应固定芯片、统一内存容量、模型与缓存配置。",
+      "tags": [
+        "Apple Silicon",
+        "MLX",
+        "量化"
+      ],
+      "verified": "2026-12-03",
+      "architecture": {
+        "files": [
+          "mlx_lm/generate.py",
+          "mlx_lm/utils.py",
+          "mlx_lm/models/cache.py"
+        ],
+        "rows": [
+          [
+            ".",
+            "load",
+            "."
+          ],
+          [
+            ".",
+            "stream",
+            "."
+          ],
+          [
+            "plain",
+            ".",
+            "draft"
+          ],
+          [
+            ".",
+            "cache",
+            "."
+          ],
+          [
+            ".",
+            "output",
+            "."
+          ]
+        ],
+        "nodes": {
+          "load": [
+            "mlx_lm.load",
+            "加载模型与 Tokenizer",
+            1,
+            661,
+            720
+          ],
+          "stream": [
+            "stream_generate",
+            "编码 Prompt 并选择解码方式",
+            0,
+            712,
+            742
+          ],
+          "plain": [
+            "generate_step",
+            "常规逐 token 生成",
+            0,
+            324,
+            345
+          ],
+          "draft": [
+            "speculative_generate_step",
+            "带 Draft Model 的推测解码",
+            0,
+            496,
+            529
+          ],
+          "cache": [
+            "Prompt Cache",
+            "维护模型各层 KV 状态",
+            2,
+            15,
+            34
+          ],
+          "output": [
+            "GenerationResponse",
+            "增量解码文本并 yield",
+            0,
+            743,
+            781
+          ]
+        },
+        "edges": [
+          "load>stream",
+          "stream>plain",
+          "stream>draft",
+          "plain>cache:A",
+          "draft>cache:A",
+          "plain>output:L",
+          "draft>output:R"
+        ],
+        "note": "两种解码分支都会读写各自的缓存。提供 Draft Model 时进入推测解码，最终统一返回增量文本和 token 信息。",
+        "extra": [
+          [
+            "常规缓存的分配和模型调用",
+            0,
+            384,
+            414
+          ],
+          [
+            "目标／草稿模型缓存",
+            0,
+            541,
+            553
+          ]
+        ],
+        "sha": "3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca"
+      }
+    }
+  ],
+  "patterns": [
+    [
+      "会话和轨迹需要稳定标识",
+      "Harness 用会话、轮次和事件定位运行过程。评测可沿用这些标识，把评分追溯到具体工具调用和产物。",
+      "Codex CLI · Inspect AI"
+    ],
+    [
+      "把任务结果与评测规则分开",
+      "先采集模型输出、工具事件和环境产物，再由独立验证器判定结果。规则更新后可重评存档，避免重新运行整条链路。",
+      "Inspect AI · Harbor"
+    ],
+    [
+      "先对齐负载，再比较推理性能",
+      "记录模型与量化、输入输出长度、并发和缓存状态。把首 token 延迟、生成吞吐和峰值内存并列展示。",
+      "vLLM · SGLang · llama.cpp"
+    ]
+  ]
+}

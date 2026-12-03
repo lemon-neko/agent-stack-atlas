@@ -1,0 +1,51 @@
+<meta charset="utf-8">
+<style>/* STYLE */</style>
+<div id="atlas-preview-root">
+  <a class="skip" href="#catalog">跳到项目目录</a>
+  <header class="top">
+    <div class="shell masthead">
+      <a class="brand" href="#top" aria-label="Agent Stack Atlas 首页"><span class="brand-mark" aria-hidden="true"></span>Agent Stack Atlas</a>
+      <nav aria-label="主导航"><a href="#catalog">项目目录</a><a href="#patterns">设计笔记</a></nav>
+    </div>
+  </header>
+  <main id="top" class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="edition" id="hero-count"></div>
+        <h1 id="hero-title">开源 AI<br><span>工程图谱</span></h1>
+        <p>沿着源码读懂 Agent 如何执行、任务如何验证，以及推理引擎如何生成 token。</p>
+        <a class="primary" href="#catalog">浏览项目目录 <span aria-hidden="true">&nbsp;↓</span></a>
+      </div>
+      <div id="module-map" class="map" role="group" aria-label="进入工程分类"></div>
+    </section>
+    <section id="catalog" class="section" aria-labelledby="catalog-title">
+      <div class="section-head">
+        <h2 id="catalog-title">项目目录</h2>
+        <label class="search"><span aria-hidden="true"></span><input type="search" id="search" placeholder="搜索当前分类" aria-label="搜索当前分类的项目、用途和技术关键词"></label>
+      </div>
+      <div class="toolbar">
+        <div id="filters" class="filters" role="group" aria-label="按工程分类筛选"></div>
+        <p id="count" class="count" aria-live="polite"></p>
+      </div>
+      <details id="module-detail" class="module-detail" hidden></details>
+      <div id="projects" class="projects"></div>
+      <noscript><p>启用 JavaScript 后可以打开源码架构图和项目对照。</p></noscript>
+    </section>
+    <section id="patterns" class="section" aria-labelledby="patterns-title">
+      <div class="section-head"><h2 id="patterns-title">设计笔记</h2></div>
+      <div id="pattern-list" class="pattern-list"></div>
+    </section>
+    <footer class="footer"><strong>Agent Stack Atlas</strong><span id="reference-date"></span></footer>
+  </main>
+  <div id="compare-dock" class="dock" hidden>
+    <div class="dock-text"><p id="compare-count" aria-live="polite"></p><small id="compare-names"></small></div>
+    <button id="clear-compare" type="button">清空</button>
+    <button id="compare" class="primary" type="button" disabled>打开对照</button>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <form method="dialog" class="dialog-controls"><span id="dialog-context"></span><button type="submit" autofocus>关闭</button></form>
+    <div id="dialog-body"></div>
+  </dialog>
+</div>
+<script id="atlas-data" type="application/json"><!-- DATA --></script>
+<script>/* CLIENT */</script>
