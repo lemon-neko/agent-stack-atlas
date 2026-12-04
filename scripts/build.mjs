@@ -3,12 +3,15 @@ import { validateAtlas } from "../src/catalog.mjs";
 import { renderPage } from "./render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-const [template, style, explorerStyle, catalogSource, explorerSource, explorerUI, client, data, research] = await Promise.all([
+const [template, style, explorerStyle, catalogSource, explorerSource, simulationSource, graphUI, mechanismsUI, explorerUI, client, data, research] = await Promise.all([
   read("src/index.html"),
   read("src/styles.css"),
   read("src/explorer.css"),
   read("src/catalog.mjs"),
   read("src/explorer.mjs"),
+  read("src/simulation.mjs"),
+  read("src/atlas-graph.js"),
+  read("src/atlas-mechanisms.js"),
   read("src/explorer.js"),
   read("src/client.js"),
   read("data/atlas.json"),
@@ -18,8 +21,9 @@ const [template, style, explorerStyle, catalogSource, explorerSource, explorerUI
 const atlas = JSON.parse(data);
 atlas.research = JSON.parse(research);
 validateAtlas(atlas);
-const shared = [catalogSource, explorerSource].map((source) => source.replace(/^export (?=(function|const) )/gmu, "")).join("\n");
-const fragment = renderPage(template, style + "\n" + explorerStyle, shared, explorerUI + "\n" + client, atlas);
+const shared = [catalogSource, explorerSource, simulationSource].map((source) =>
+  source.replace(/^import .*;\n/gmu, "").replace(/^export (?=(function|const) )/gmu, "")).join("\n");
+const fragment = renderPage(template, style + "\n" + explorerStyle, shared, [graphUI, mechanismsUI, explorerUI, client].join("\n"), atlas);
 const html = `<!doctype html>
 <html lang="zh-CN">
 <head>

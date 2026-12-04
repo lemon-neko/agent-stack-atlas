@@ -13,64 +13,82 @@
       <h1 id="hero-title">从模型权重，<span>到智能应用。</span></h1>
       <p class="hero-description">看懂模型部署、Agent 执行和质量评测如何协同。</p>
     </section>
-    <section id="stack-map" class="explorer" aria-labelledby="explorer-title" hidden>
-      <header class="explorer-header">
-        <h2 id="explorer-title" class="sr-only">架构探索器</h2>
-        <nav id="explorer-phases" aria-label="生命周期阶段"></nav>
-        <div class="explorer-playback" role="group" aria-label="回放控制">
-          <button id="stack-play" class="explorer-play" type="button">运行全过程</button>
-          <button id="explorer-back" type="button">上一步</button>
-          <button id="stack-next" type="button">下一步</button>
+    <section id="stack-map" class="explorer" aria-labelledby="explorer-title" data-level="1" hidden>
+      <div class="explorer-header">
+        <nav id="explorer-breadcrumb" class="atlas-breadcrumb" aria-label="架构层级">
+          <h2 id="explorer-title" tabindex="-1">系统架构总览</h2>
+          <button id="atlas-overview" type="button" hidden>返回总览</button>
+          <button id="atlas-domain-parent" type="button" hidden></button>
+          <span id="atlas-current-level" hidden></span>
+        </nav>
+        <div class="atlas-run-controls" role="group" aria-label="模拟运行控制">
+          <label><span class="sr-only">执行场景</span><select id="atlas-scenario"></select></label>
+          <button id="stack-play" class="atlas-play" type="button">播放</button>
+          <button id="explorer-back" type="button" aria-label="上一步" title="上一步">‹</button>
+          <button id="stack-next" type="button" aria-label="下一步" title="下一步">›</button>
           <button id="explorer-reset" type="button">重置</button>
-          <label class="explorer-rate"><span class="sr-only">播放速度</span><select id="explorer-rate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+          <label><span class="sr-only">播放速度</span><select id="explorer-rate">
+            <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+          </select></label>
         </div>
-      </header>
-      <div class="explorer-workspace">
-        <section class="explorer-canvas" aria-label="架构拓扑图">
-          <div class="explorer-caption">
-            <h3 id="explorer-scenario"></h3>
-            <p id="explorer-task"></p>
+      </div>
+      <div class="atlas-board">
+        <div class="atlas-board-top">
+          <p id="atlas-scene-note"></p>
+          <div class="atlas-board-actions">
+            <details class="atlas-settings">
+              <summary>模拟参数</summary>
+              <form id="atlas-config">
+                <div id="atlas-config-fields"></div>
+                <p id="atlas-config-estimate"></p>
+                <button type="submit">应用并重启模拟</button>
+              </form>
+            </details>
+            <div id="atlas-camera" class="atlas-camera" role="group" aria-label="画布视口">
+              <button id="atlas-zoom-out" type="button" aria-label="缩小画布">−</button>
+              <button id="atlas-fit" type="button">适配</button>
+              <button id="atlas-zoom-in" type="button" aria-label="放大画布">+</button>
+            </div>
           </div>
-          <div id="explorer-graph" class="explorer-graph">
-            <svg id="explorer-edges" aria-hidden="true"></svg>
-            <div id="explorer-particles" aria-hidden="true"></div>
-            <div id="explorer-nodes" role="group" aria-label="架构节点"></div>
+        </div>
+        <p id="atlas-run-error" role="status" hidden></p>
+        <div id="atlas-viewport" class="atlas-viewport" tabindex="0" aria-label="架构画布，可拖动或用方向键平移">
+          <div id="atlas-world" class="atlas-world"></div>
+        </div>
+        <div id="atlas-mobile-map" class="atlas-mobile-map" aria-label="移动端系统架构总览"></div>
+        <div id="atlas-mobile-nodes" class="atlas-mobile-nodes" role="group" aria-label="子系统组件"></div>
+        <div class="atlas-graph-legend">
+          <div id="atlas-legend"></div>
+          <p id="explorer-highlight" hidden></p>
+        </div>
+      </div>
+      <div class="atlas-detail-panels">
+        <section id="atlas-mechanism" class="atlas-mechanism" aria-label="技术机制详情" hidden></section>
+        <details id="atlas-inspector" class="atlas-inspector">
+          <summary><strong>节点详情</strong><span id="atlas-inspector-summary">选择架构节点</span></summary>
+          <div class="atlas-inspector-body">
+            <button id="explorer-follow" type="button" aria-pressed="false">跟随执行</button>
+            <div id="explorer-detail"></div>
           </div>
-          <div id="explorer-mechanism" hidden></div>
-          <div class="explorer-graph-footer">
-            <div id="explorer-legend" class="explorer-legend"></div>
-            <p id="explorer-highlight" hidden></p>
-          </div>
-        </section>
-        <aside class="explorer-inspector" aria-labelledby="explorer-inspector-title">
-          <div id="explorer-data" class="explorer-data"></div>
-          <div class="explorer-inspector-heading">
-            <h3 id="explorer-inspector-title">节点详情</h3>
-            <button id="explorer-follow" type="button" aria-pressed="true">跟随执行</button>
-          </div>
-          <div id="explorer-detail"></div>
-        </aside>
+        </details>
       </div>
       <section class="explorer-timeline" aria-labelledby="explorer-timeline-title">
-        <header class="explorer-timeline-head">
+        <header class="atlas-timeline-head">
           <h3 id="explorer-timeline-title">执行时间轴</h3>
-          <span id="explorer-trace" class="explorer-trace"></span>
-          <p id="explorer-metrics" class="explorer-metrics"></p>
+          <label><span class="sr-only">过滤领域</span><select id="atlas-timeline-filter">
+            <option value="all">全部事件</option><option value="harness">Agent Harness</option>
+            <option value="inference">本地部署与推理</option><option value="evaluation">Agent Evaluation</option>
+          </select></label>
+          <p id="explorer-metrics"></p>
         </header>
-        <div class="explorer-seek">
-          <span id="explorer-now"></span>
-          <input id="explorer-seek" aria-label="跳到执行步骤" type="range" min="0" step="1" value="0">
-        </div>
-        <div id="explorer-events" class="explorer-events" role="group" aria-label="轨迹事件"></div>
+        <label class="atlas-scrub">
+          <span id="explorer-now">等待播放</span>
+          <input id="explorer-seek" aria-label="模拟时间轴" type="range" min="0" step="1" value="0">
+        </label>
+        <div id="atlas-spans" class="atlas-spans" aria-label="并行执行 Span"></div>
+        <div id="explorer-events" class="atlas-events" role="group" aria-label="执行事件"></div>
         <p id="explorer-announcement" class="sr-only" role="status"></p>
       </section>
-      <details class="explorer-extras">
-        <summary>更多执行场景与推理机制</summary>
-        <div class="explorer-extra-controls">
-          <nav id="explorer-scenarios" aria-label="执行场景"></nav>
-          <nav id="explorer-views" aria-label="推理机制"></nav>
-        </div>
-      </details>
     </section>
     <section id="catalog" class="section" aria-labelledby="catalog-title">
       <div class="section-head">

@@ -523,6 +523,12 @@
     highlights.append(node("dt", "工程取舍"), node("dd", project.tradeoff));
     const sources = node("div", undefined, "source-links");
     sources.append(source("GitHub 源码", project.repo), source(project.docLabel, project.doc));
+    const locate = link("在拓扑中定位", "#stack-map");
+    locate.addEventListener("click", () => {
+      dialog.close();
+      explorer.locateProject(project);
+    });
+    sources.append(locate);
     if (chapters[project.id]) sources.append(link("阅读通俗解析", "#study/" + project.id));
     body.append(
       node("span", project.role, "role"), title, node("p", project.summary),
