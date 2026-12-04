@@ -14,7 +14,6 @@
   const compareLimit = 3;
   const search = byId("search");
   const projectList = byId("projects");
-  const map = byId("module-map");
   const filters = byId("filters");
   const dialog = byId("dialog");
   const dialogBody = byId("dialog-body");
@@ -68,7 +67,7 @@
 
   function chooseModule(key) {
     activeModule = key;
-    for (const item of [...map.children, ...filters.children]) {
+    for (const item of filters.children) {
       item.setAttribute("aria-pressed", String(item.dataset.module === key));
     }
     renderModule();
@@ -95,32 +94,10 @@
     const { projects: ids, rows, benchmark } = research.comparison;
     const panel = node("details", undefined, "engine-comparison");
     panel.id = "compare-engines";
-    const scroll = node("div", undefined, "table-scroll");
-    scroll.tabIndex = 0;
-    scroll.setAttribute("role", "region");
-    scroll.setAttribute("aria-label", "三套推理引擎的横向对照");
-    const table = node("table");
-    table.append(node("caption", "同一条请求走进三套引擎"));
-    const header = table.createTHead().insertRow();
-    const axis = node("th", "观察点");
-    axis.scope = "col";
-    header.append(axis);
-    for (const id of ids) {
-      const cell = node("th");
-      cell.scope = "col";
-      cell.append(link(projectsById.get(id).name, "#study/" + id));
-      header.append(cell);
-    }
-    const body = table.createTBody();
-    for (const [label, ...values] of rows) {
-      const row = body.insertRow();
-      const cell = node("th", label);
-      cell.scope = "row";
-      row.append(cell);
-      for (const value of values) row.insertCell().textContent = value;
-    }
-    scroll.append(table);
-    panel.append(node("summary", "对照三套推理引擎"), scroll, node("h4", "怎么做公平比较"), node("p", benchmark));
+
+    const headings = ids.map((id) => link(projectsById.get(id).name, "#study/" + id));
+    const table = readingTable("同一条请求走进三套引擎", ["观察点", ...headings], rows);
+    panel.append(node("summary", "对照三套推理引擎"), table, node("h4", "怎么做公平比较"), node("p", benchmark));
     return panel;
   }
 
@@ -146,6 +123,88 @@
     shelf.append(section);
   }
 
+
+  function readingTable(caption, columns, rows) {
+    const scroll = node("div", undefined, "table-scroll reading-table");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", caption);
+    const table = node("table");
+    table.append(node("caption", caption));
+    const header = table.createTHead().insertRow();
+    for (const value of columns) {
+      const cell = node("th");
+      cell.scope = "col";
+      cell.append(value);
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const [label, ...values] of rows) {
+      const row = body.insertRow();
+      const cell = node("th", label);
+      cell.scope = "row";
+      row.append(cell);
+      for (const value of values) row.insertCell().textContent = value;
+    }
+    scroll.append(table);
+    return scroll;
+  }
+
+  function chapterFlow(path, flow) {
+    const figure = node("figure", undefined, "lesson-figure flow-figure");
+    const list = node("ol", undefined, "lesson-flow");
+    for (const [index, [title, context]] of flow.entries()) {
+      const step = node("li");
+      const jump = link(undefined, path + "/step-" + (index + 1));
+      jump.append(node("strong", title), node("span", context));
+      step.append(jump);
+      list.append(step);
+    }
+    figure.append(node("figcaption", "一次请求怎么走"), list);
+    return figure;
+  }
+
+  function budgetChart(slices) {
+    const total = slices.reduce((sum, [, value]) => sum + value, 0);
+    const list = node("ul", undefined, "budget-chart");
+    for (const [label, value] of slices) {
+      const item = node("li");
+      const bar = node("span", undefined, "budget-fill");
+      bar.style.inlineSize = (100 * value / total) + "%";
+      const track = node("span", undefined, "budget-track");
+      track.setAttribute("aria-hidden", "true");
+      track.append(bar);
+      item.append(node("span", label), node("strong", value + " / " + total), track);
+      list.append(item);
+    }
+    return list;
+  }
+
+  function prefixTree({ root, branches }) {
+    const tree = node("ul", undefined, "prefix-tree");
+    const common = node("li");
+    common.append(node("strong", root[0]), node("span", root[1]));
+    const children = node("ul");
+    for (const [label, prompt] of branches) {
+      const child = node("li");
+      child.append(node("strong", label), node("span", prompt));
+      children.append(child);
+    }
+    common.append(children);
+    tree.append(common);
+    return tree;
+  }
+
+  function chapterVisual(visual) {
+    const figure = node("figure", undefined, "lesson-figure");
+    figure.append(node("figcaption", visual.title));
+    if (visual.type === "table") figure.append(readingTable(visual.title, visual.columns, visual.rows));
+    if (visual.type === "budget") figure.append(budgetChart(visual.slices));
+    if (visual.type === "tree") figure.append(prefixTree(visual));
+    if (visual.note) figure.append(node("p", visual.note, "lesson-note"));
+    return figure;
+  }
+
   function buildChapter(project, chapter) {
     const path = "#study/" + project.id;
     const header = node("header", undefined, "study-header");
@@ -159,7 +218,7 @@
     nav.setAttribute("aria-label", "本章目录");
     const contents = node("ol");
     const article = node("article", undefined, "study-article");
-    article.append(node("h2", "先看个例子"), node("p", chapter.example));
+    article.append(node("h2", "先看个例子"), node("p", chapter.example), chapterFlow(path, chapter.flow));
     for (const [index, section] of chapter.sections.entries()) {
       const id = "step-" + (index + 1);
       const item = node("li");
@@ -177,7 +236,9 @@
         list.append(li);
       }
       refs.append(node("summary", "对照源码"), list);
-      block.append(heading, node("p", section.text), refs);
+      block.append(heading, node("p", section.text));
+      if (chapter.visual.after === index + 1) block.append(chapterVisual(chapter.visual));
+      block.append(refs);
       article.append(block);
     }
     const labHeading = node("h2", "动手试一试");
@@ -239,7 +300,7 @@
       byId("skip-link").textContent = "跳到项目目录";
       document.title = "Agent Stack Atlas";
       if (location.hash === "#compare-engines" && research?.comparison) {
-        if (activeModule !== "inference") {
+        if (activeModule !== "inference" || search.value.trim()) {
           search.value = "";
           chooseModule("inference");
         }
@@ -424,15 +485,10 @@
   function card(project) {
     const article = node("article", undefined, "card");
     article.dataset.module = project.module;
-    const tags = node("ul", undefined, "tags");
-    for (const tag of project.tags) tags.append(node("li", tag));
     const actions = node("div", undefined, "card-actions");
     const details = button("源码架构", "detail-button");
     details.setAttribute("aria-label", "查看 " + project.name + " 源码架构");
     details.setAttribute("aria-haspopup", "dialog");
-    const arrow = node("span", "↗");
-    arrow.setAttribute("aria-hidden", "true");
-    details.append(arrow);
     details.addEventListener("click", () => showProject(project));
     const compareLabel = node("label");
     const checkbox = node("input");
@@ -447,34 +503,23 @@
     compareLabel.append(checkbox, "加入对照");
     actions.append(details, compareLabel);
     article.dataset.project = project.id;
-    article.append(node("span", project.role, "role"), node("h5", project.name), node("p", project.summary), tags, actions);
+    const copy = node("div", undefined, "card-copy");
+    copy.append(node("h4", project.name), node("p", project.summary));
+    article.append(copy, actions);
     return article;
-  }
-
-  function groupMark(module) {
-    const mark = node("span", module.mark, "map-symbol");
-    mark.setAttribute("aria-hidden", "true");
-    return mark;
   }
 
   function groupSection(module, matching) {
     const section = node("section", undefined, "project-group");
     section.dataset.module = module.key;
-    const title = node("h3", categoryLabels[module.key]);
-    title.id = "group-" + module.key;
-    section.setAttribute("aria-labelledby", title.id);
-    const head = node("header", undefined, "group-head");
-    const copy = node("div");
-    copy.append(title, node("p", module.description));
-    head.append(groupMark(module), copy, node("span", matching.size + " 个项目", "group-count"));
-    section.append(head);
+    section.setAttribute("aria-label", categoryLabels[module.key] + "项目列表");
     for (const [label, ids] of projectGroups[module.key]) {
       const filtered = ids.filter((id) => matching.has(id));
       if (!filtered.length) continue;
       const subgroup = node("div", undefined, "project-subgroup");
       const grid = node("div", undefined, "project-grid");
       grid.append(...filtered.map((id) => card(projectsById.get(id))));
-      subgroup.append(node("h4", label), grid);
+      subgroup.append(node("h3", label), grid);
       section.append(subgroup);
     }
     return section;
@@ -484,7 +529,9 @@
     const visible = getVisibleProjects(projects, activeModule, search.value);
     const module = modulesByKey.get(activeModule);
     const total = projects.filter((project) => project.module === activeModule).length;
-    byId("count").textContent = visible.length + " / " + total + " 个项目";
+    const hasQuery = Boolean(search.value.trim());
+    byId("count").textContent = hasQuery ? visible.length + " / " + total + " 个项目" : total + " 个项目";
+    byId("reading-shelf").hidden = hasQuery;
     if (visible.length) {
       projectList.replaceChildren(groupSection(module, new Set(visible.map((project) => project.id))));
     } else {
@@ -551,24 +598,13 @@
   }
 
   for (const module of modules) {
-    const count = projects.filter((project) => project.module === module.key).length;
     const filter = button(categoryLabels[module.key]);
-    filter.append(node("small", String(count)));
     filter.dataset.module = module.key;
-    filter.addEventListener("click", () => chooseModule(module.key));
-    filters.append(filter);
-    const item = button(undefined, "map-item");
-    item.dataset.module = module.key;
-    const text = node("span");
-    text.append(node("strong", categoryLabels[module.key]), node("small", module.question));
-    item.append(groupMark(module), text, node("span", count + " 项　↗", "map-count"));
-    item.addEventListener("click", () => {
-      search.value = "";
+    filter.addEventListener("click", () => {
+      if (module.key !== activeModule) search.value = "";
       chooseModule(module.key);
-      filter.focus({ preventScroll: true });
-      byId("catalog").scrollIntoView();
     });
-    map.append(item);
+    filters.append(filter);
   }
 
   for (const [title, description, examples] of patterns) {

@@ -67,3 +67,16 @@ test("script JSON escapes markup", async () => {
   assert.equal(JSON.parse(embedded[1]).projects[0].name, "</script>");
   assert.doesNotMatch(built, /<!-- DATA -->/u);
 });
+
+test("each chapter has a full flow and a well-formed visual tied to a section", () => {
+  assert.doesNotThrow(() => validateAtlas(atlas));
+  const shortened = structuredClone(atlas);
+  shortened.research.chapters.deepeval.flow.pop();
+  assert.throws(() => validateAtlas(shortened), /Invalid research visual: deepeval/u);
+  const invalidBudget = structuredClone(atlas);
+  invalidBudget.research.chapters.vllm.visual.slices[0][1] = -1;
+  assert.throws(() => validateAtlas(invalidBudget), /Invalid research visual: vllm/u);
+  const invalidBranch = structuredClone(atlas);
+  invalidBranch.research.chapters.sglang.visual.after = 0;
+  assert.throws(() => validateAtlas(invalidBranch), /Invalid research visual: sglang/u);
+});

@@ -123,6 +123,10 @@ function validateResearch({ chapters, comparison }, projects) {
         !Array.isArray(chapter.lab.check) || chapter.lab.check.length !== 2 || chapter.lab.check.some((part) => !part)) {
       throw new Error("Incomplete research chapter: " + id);
     }
+    if (chapter.flow?.length !== chapter.sections.length || !chapter.flow.every(isTextPair) ||
+        !validChapterVisual(chapter.visual, chapter.sections.length)) {
+      throw new Error("Invalid research visual: " + id);
+    }
     for (const { title, text, sources } of chapter.sections) {
       if (!title || !text || !sources.length || sources.some(({ label, path, start, end }) =>
         !label || !/^[\w.-]+(?:\/[\w.-]+)*$/u.test(path) || /(?:^|\/)\.\.(?:\/|$)/u.test(path) ||
@@ -137,5 +141,27 @@ function validateResearch({ chapters, comparison }, projects) {
       !comparison.benchmark || !comparison.rows.length ||
       comparison.rows.some((row) => row.length !== ids.length + 1 || row.some((cell) => !cell))) {
     throw new Error("Invalid inference research comparison");
+  }
+}
+
+function isTextPair(pair) {
+  return Array.isArray(pair) && pair.length === 2 &&
+    pair.every((value) => typeof value === "string" && value.trim());
+}
+
+function validChapterVisual(visual, maxStep) {
+  if (!visual?.title || !Number.isInteger(visual.after) || visual.after < 1 || visual.after > maxStep) return false;
+  switch (visual.type) {
+    case "table":
+      return visual.columns?.length >= 2 && visual.columns.every(Boolean) &&
+        visual.rows?.length >= 2 && visual.rows.every((row) =>
+          row.length === visual.columns.length && row.every(Boolean));
+    case "budget":
+      return visual.slices?.length >= 2 && visual.slices.every(([label, count]) =>
+        label && Number.isSafeInteger(count) && count > 0);
+    case "tree":
+      return isTextPair(visual.root) && visual.branches?.length >= 2 && visual.branches.every(isTextPair);
+    default:
+      return false;
   }
 }
