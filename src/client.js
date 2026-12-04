@@ -217,8 +217,12 @@
     const title = node("h1", project.name);
     title.id = "study-title";
     title.tabIndex = -1;
-    header.append(link("返回项目目录", "#catalog"), node("span", categoryLabels[project.module], "study-category"), title,
-      node("p", chapter.question, "study-question"), node("p", chapter.answer, "study-answer"));
+    const breadcrumb = node("nav", undefined, "study-breadcrumb");
+    breadcrumb.setAttribute("aria-label", "当前位置");
+    const separator = node("span", "/");
+    separator.setAttribute("aria-hidden", "true");
+    breadcrumb.append(link("项目目录", "#catalog"), separator, node("span", categoryLabels[project.module], "study-category"));
+    header.append(breadcrumb, title, node("p", chapter.question, "study-question"), node("p", chapter.answer, "study-answer"));
 
     const nav = node("nav", undefined, "study-toc");
     nav.setAttribute("aria-label", "本章目录");
@@ -291,7 +295,24 @@
     if (project.module === "inference") footer.append(link("查看三套引擎对照", "#compare-engines"));
     article.append(footer);
     const layout = node("div", undefined, "study-layout");
-    layout.append(nav, article);
+    const rail = node("aside", undefined, "study-rail");
+    const related = Object.keys(chapters).filter((id) => projectsById.get(id).module === project.module);
+    if (related.length > 1) {
+      const bookNav = node("nav", undefined, "study-neighbors");
+      bookNav.setAttribute("aria-label", "同类章节");
+      const list = node("ul");
+      for (const id of related) {
+        const item = node("li");
+        const entry = link(projectsById.get(id).name, "#study/" + id);
+        if (id === project.id) entry.setAttribute("aria-current", "page");
+        item.append(entry);
+        list.append(item);
+      }
+      bookNav.append(node("h2", "同类章节"), list);
+      rail.append(bookNav);
+    }
+    rail.append(nav);
+    layout.append(rail, article);
     reader.replaceChildren(header, layout);
   }
 
@@ -315,6 +336,10 @@
       byId("skip-link").href = `#study/${id}/${chapter.start ? "start" : "step-1"}`;
       byId("skip-link").textContent = "跳到章节正文";
       document.title = project.name + " · Agent Stack Atlas";
+      for (const entry of reader.querySelectorAll(".study-toc a")) {
+        if (entry.getAttribute("href") === location.hash) entry.setAttribute("aria-current", "location");
+        else entry.removeAttribute("aria-current");
+      }
       const target = (section && byId(section)) || byId("study-title");
       target.focus({ preventScroll: true });
       if (section) target.scrollIntoView();
