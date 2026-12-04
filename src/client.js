@@ -152,15 +152,21 @@
 
   function chapterFlow(path, flow) {
     const figure = node("figure", undefined, "lesson-figure flow-figure");
-    const list = node("ol", undefined, "lesson-flow");
+    const extended = flow.length > 4;
+    const list = node("ol", undefined, extended ? "lesson-flow lesson-flow--extended" : "lesson-flow");
     for (const [index, [title, context]] of flow.entries()) {
       const step = node("li");
       const jump = link(undefined, path + "/step-" + (index + 1));
+      if (extended) {
+        const order = node("span", String(index + 1).padStart(2, "0"), "lesson-order");
+        order.setAttribute("aria-hidden", "true");
+        jump.append(order);
+      }
       jump.append(node("strong", title), node("span", context));
       step.append(jump);
       list.append(step);
     }
-    figure.append(node("figcaption", "一次请求怎么走"), list);
+    figure.append(node("figcaption", extended ? "沿一条请求学习" : "一次请求怎么走"), list);
     return figure;
   }
 
@@ -218,11 +224,26 @@
     nav.setAttribute("aria-label", "本章目录");
     const contents = node("ol");
     const article = node("article", undefined, "study-article");
+    if (chapter.start) {
+      const start = node("section", undefined, "study-start");
+      const heading = node("h2", chapter.start.title);
+      heading.id = "start";
+      heading.tabIndex = -1;
+      const terms = node("dl", undefined, "study-terms");
+      for (const [term, meaning] of chapter.start.terms) {
+        const pair = node("div");
+        pair.append(node("dt", term), node("dd", meaning));
+        terms.append(pair);
+      }
+      start.append(heading, node("p", chapter.start.text), terms);
+      article.append(start);
+    }
     article.append(node("h2", "先看个例子"), node("p", chapter.example), chapterFlow(path, chapter.flow));
+    const visuals = [chapter.visual, ...(chapter.visuals ?? [])];
     for (const [index, section] of chapter.sections.entries()) {
       const id = "step-" + (index + 1);
       const item = node("li");
-      item.append(link(section.title, path + "/" + id));
+      item.append(link(section.feature ? chapter.flow[index][0] : section.title, path + "/" + id));
       contents.append(item);
       const block = node("section", undefined, "study-section");
       const heading = node("h2", section.title);
@@ -236,8 +257,13 @@
         list.append(li);
       }
       refs.append(node("summary", "对照源码"), list);
-      block.append(heading, node("p", section.text));
-      if (chapter.visual.after === index + 1) block.append(chapterVisual(chapter.visual));
+      block.append(heading);
+      if (section.feature) block.append(node("p", section.feature, "study-feature"));
+      block.append(node("p", section.text));
+      if (section.example) block.append(node("p", section.example, "study-example"));
+      for (const visual of visuals) {
+        if (visual.after === index + 1) block.append(chapterVisual(visual));
+      }
       block.append(refs);
       article.append(block);
     }
@@ -247,7 +273,9 @@
     const last = node("li");
     last.append(link(labHeading.textContent, path + "/lab"));
     contents.append(last);
-    nav.append(node("h2", "本章目录"), contents);
+    nav.append(node("h2", "本章目录"));
+    if (chapter.start) nav.append(link(chapter.start.title, path + "/start", "study-toc-start"));
+    nav.append(contents);
 
     const lab = node("section", undefined, "study-lab");
     const steps = node("ol");
@@ -268,7 +296,7 @@
   }
 
   function renderStudyLocation() {
-    const [, id, section] = location.hash.match(/^#study\/([a-z0-9-]+)(?:\/(step-\d+|lab))?$/u) ?? [];
+    const [, id, section] = location.hash.match(/^#study\/([a-z0-9-]+)(?:\/(start|step-\d+|lab))?$/u) ?? [];
     const project = projectsById.get(id);
     const chapter = chapters[id];
     if (project && chapter) {
@@ -284,7 +312,7 @@
       activeChapter = id;
       home.hidden = true;
       reader.hidden = false;
-      byId("skip-link").href = `#study/${id}/step-1`;
+      byId("skip-link").href = `#study/${id}/${chapter.start ? "start" : "step-1"}`;
       byId("skip-link").textContent = "跳到章节正文";
       document.title = project.name + " · Agent Stack Atlas";
       const target = (section && byId(section)) || byId("study-title");

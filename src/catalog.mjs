@@ -124,8 +124,13 @@ function validateResearch({ chapters, comparison }, projects) {
       throw new Error("Incomplete research chapter: " + id);
     }
     if (chapter.flow?.length !== chapter.sections.length || !chapter.flow.every(isTextPair) ||
-        !validChapterVisual(chapter.visual, chapter.sections.length)) {
+        ![chapter.visual, ...(chapter.visuals ?? [])].every((visual) => validChapterVisual(visual, chapter.sections.length))) {
       throw new Error("Invalid research visual: " + id);
+    }
+    if (chapter.start && (!chapter.start.title || !chapter.start.text ||
+        !chapter.start.terms?.length || !chapter.start.terms.every(isTextPair) ||
+        !chapter.sections.every(({ feature, example }) => feature?.trim() && example?.trim()))) {
+      throw new Error("Incomplete beginner learning path: " + id);
     }
     for (const { title, text, sources } of chapter.sections) {
       if (!title || !text || !sources.length || sources.some(({ label, path, start, end }) =>

@@ -80,3 +80,13 @@ test("each chapter has a full flow and a well-formed visual tied to a section", 
   invalidBranch.research.chapters.sglang.visual.after = 0;
   assert.throws(() => validateAtlas(invalidBranch), /Invalid research visual: sglang/u);
 });
+
+test("TensorRT-LLM has a six-step learning path with linked visual examples", () => {
+  const chapter = atlas.research.chapters["tensorrt-llm"];
+  assert.equal(chapter.flow.length, 6);
+  assert.ok(chapter.sections.every(({ title }) => title.endsWith("？")));
+  assert.deepEqual([chapter.visual, ...chapter.visuals].map(({ after }) => after).sort(), [2, 3, 6]);
+  const incomplete = structuredClone(atlas);
+  incomplete.research.chapters["tensorrt-llm"].sections[0].feature = "";
+  assert.throws(() => validateAtlas(incomplete), /Incomplete beginner learning path: tensorrt-llm/u);
+});

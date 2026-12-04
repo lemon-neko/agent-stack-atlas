@@ -169,10 +169,18 @@ dialog::backdrop { background:#060a12d9 }
 .study-toc h2 { margin:0 0 .38rem; font-size:.98rem }
 .study-toc ol { margin:0; padding-inline-start:1.25rem; color:var(--muted); font-size:.88rem }
 .study-toc li + li { margin-top:.34rem }
+.study-toc-start { display:inline-block; margin-bottom:.4rem; color:var(--muted); font-size:.88rem }
 .study-toc a:hover,.study-footer a:hover { color:var(--tone) }
 .study-article { min-width:0; color:var(--muted); line-height:1.84; font-size:1rem; overflow-wrap:anywhere }
 .study-article h2 { color:var(--ink); margin:0 0 .44rem; font-size:clamp(1.18rem,2.4vw,1.46rem); line-height:1.38; letter-spacing:-.028em }
 .study-article p { margin:.25rem 0 .7rem }
+.study-start { margin-bottom:1.65rem }
+.study-terms { margin:.8rem 0 0; padding:.55rem .85rem; border-left:2px solid var(--tone-border); background:var(--paper); border-radius:.3rem }
+.study-terms div { display:grid; grid-template-columns:5rem minmax(0,1fr); gap:.25rem .6rem; padding:.25rem 0 }
+.study-terms dt { color:var(--ink); font-weight:650 }
+.study-terms dd { margin:0 }
+.study-article .study-feature { margin:.25rem 0 .7rem; color:var(--tone); font-size:.9rem; font-weight:650; overflow-wrap:anywhere }
+.study-article .study-example { padding-left:.75rem; border-left:2px solid var(--tone-border) }
 .study-section { margin-top:clamp(1.8rem,4vw,2.65rem); padding-top:1.15rem; border-top:1px solid var(--line) }
 .study-sources { color:var(--tone); font-size:.875rem }
 .study-sources summary { width:fit-content; cursor:pointer; padding:.22rem 0 }
@@ -194,12 +202,15 @@ dialog::backdrop { background:#060a12d9 }
 .lesson-figure figcaption { margin-bottom:.68rem; color:var(--ink); font-size:.96rem; font-weight:700 }
 .lesson-figure .lesson-note { margin:.6rem 0 0; color:var(--muted); font-size:.87rem; line-height:1.58 }
 .lesson-flow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; margin:0; padding:0; list-style:none }
+.lesson-flow--extended { grid-template-columns:repeat(3,minmax(0,1fr)) }
 .lesson-flow li { position:relative; min-width:0 }
 .lesson-flow li:not(:last-child)::after { content:""; position:absolute; inset:1.12rem -.62rem auto auto; border:.22rem solid transparent; border-left-color:var(--tone); pointer-events:none }
+.lesson-flow--extended li:nth-child(3n)::after { display:none }
 .lesson-flow a { display:flex; flex-direction:column; gap:.24rem; height:100%; padding:.53rem .6rem; border-top:2px solid var(--tone-border); border-radius:.25rem; background:var(--tint); text-decoration:none }
 .lesson-flow a:hover { border-color:var(--tone) }
 .lesson-flow strong,.prefix-tree strong { color:var(--ink); font-size:.88rem; line-height:1.45 }
 .lesson-flow span,.prefix-tree span { color:var(--muted); font-size:.84rem; line-height:1.5 }
+.lesson-flow .lesson-order { color:var(--tone); font:650 .77rem var(--mono) }
 .reading-table { margin:0; border-radius:.36rem }
 .engine-comparison .reading-table { margin-top:.66rem }
 .reading-table table { min-width:25rem }
