@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  explorerEdgeKey, explorerKinds, explorerNodes, explorerScenarios, explorerViews, getExplorerTrace,
+  explorerEdgeKey, explorerKinds, explorerNodes, explorerScenarios, explorerViews, getExplorerTrace, lifecyclePhases,
 } from "../src/explorer.mjs";
 
 test("every trace uses nodes laid out in its view, with contiguous elapsed time", () => {
@@ -36,4 +36,17 @@ test("the tool trace persists observations before the second model call", () => 
 test("continuous batching frees a finished request before admitting a waiting request", () => {
   const { timeline } = getExplorerTrace(explorerScenarios.concurrency, "batching");
   assert.deepEqual(timeline.map(({ node }) => node), ["waiting", "gpu", "finished", "cache", "batch", "gpu"]);
+  assert.deepEqual(timeline.at(-1).state.batch, ["D", "—", "P"]);
+});
+
+test("the lifecycle starts with deployment and carries simulated state forward", () => {
+  assert.deepEqual(lifecyclePhases.map(({ id }) => id), ["deployment", "tools", "evaluation"]);
+  const deployment = getExplorerTrace(explorerScenarios.deployment, "deploy").timeline;
+  assert.ok(deployment.every(({ state }) => state.deviceMemory.reduce((sum, value) => sum + value, 0) <= 16));
+  assert.equal(deployment.at(-2).state.ready, undefined);
+  assert.equal(deployment.at(-1).state.ready, true);
+  assert.deepEqual(deployment.at(-1).state.deviceMemory, [7, 4, 2]);
+  const evaluation = getExplorerTrace(explorerScenarios.evaluation, "system").timeline;
+  assert.ok(evaluation.findIndex(({ state }) => state.showTrace) < evaluation.findIndex(({ state }) => state.scored));
+  assert.ok(evaluation.at(-1).state.showTrace && evaluation.at(-1).state.scored);
 });

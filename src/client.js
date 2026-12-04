@@ -5,7 +5,6 @@
   const atlas = JSON.parse(byId("atlas-data").textContent);
   validateAtlas(atlas);
   const { modules, projects, patterns, research } = atlas;
-  byId("hero-count").textContent = projects.length + " 个项目 / " + modules.length + " 类工程职责";
   const referenceDate = projects.map((project) => project.verified).sort().at(-1);
   byId("reference-date").textContent = "源码核对日期 " + referenceDate;
   const modulesByKey = new Map(modules.map((module) => [module.key, module]));
