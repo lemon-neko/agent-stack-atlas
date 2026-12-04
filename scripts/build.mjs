@@ -3,10 +3,13 @@ import { validateAtlas } from "../src/catalog.mjs";
 import { renderPage } from "./render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-const [template, style, catalogSource, client, data, research] = await Promise.all([
+const [template, style, explorerStyle, catalogSource, explorerSource, explorerUI, client, data, research] = await Promise.all([
   read("src/index.html"),
   read("src/styles.css"),
+  read("src/explorer.css"),
   read("src/catalog.mjs"),
+  read("src/explorer.mjs"),
+  read("src/explorer.js"),
   read("src/client.js"),
   read("data/atlas.json"),
   read("data/research.json"),
@@ -15,8 +18,8 @@ const [template, style, catalogSource, client, data, research] = await Promise.a
 const atlas = JSON.parse(data);
 atlas.research = JSON.parse(research);
 validateAtlas(atlas);
-const catalog = catalogSource.replace(/^export (?=(function|const) )/gmu, "");
-const fragment = renderPage(template, style, catalog, client, atlas);
+const shared = [catalogSource, explorerSource].map((source) => source.replace(/^export (?=(function|const) )/gmu, "")).join("\n");
+const fragment = renderPage(template, style + "\n" + explorerStyle, shared, explorerUI + "\n" + client, atlas);
 const html = `<!doctype html>
 <html lang="zh-CN">
 <head>

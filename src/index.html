@@ -5,101 +5,79 @@
   <header class="top">
     <div class="shell masthead">
       <a class="brand" href="#top" aria-label="Agent Stack Atlas 首页"><span class="brand-mark" aria-hidden="true"></span>Agent Stack Atlas</a>
-      <nav aria-label="主导航"><a href="#catalog">项目目录</a><a href="#patterns">设计笔记</a></nav>
+      <nav aria-label="主导航"><a href="#stack-map">架构探索</a><a href="#catalog">项目目录</a><a href="#patterns">设计笔记</a></nav>
     </div>
   </header>
   <main id="top" class="shell">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 id="hero-title">开源 AI<br><span>工程图谱</span></h1>
-        <p class="hero-description">从一个问题开始，用图解和源码读懂 Agent、评测与模型推理。</p>
+        <h1 id="hero-title">看见 AI 系统<span>如何运转</span></h1>
         <div class="hero-actions">
-          <a class="primary" href="#study/tensorrt-llm/start">开始阅读</a>
-          <a class="text-link" href="#catalog">浏览项目目录</a>
+          <a class="primary" href="#stack-map">探索架构</a>
+          <a class="text-link" href="#study/tensorrt-llm/start">从推理源码读起</a>
         </div>
+      </div>
+      <div class="hero-intro">
+        <p class="hero-description">探索架构，追踪执行，读懂源码。</p>
         <p class="edition" id="hero-count"></p>
       </div>
-      <figure id="stack-map" class="stack-map" data-active="harness">
-        <figcaption class="stack-heading">
-          <div>
-            <h2>从模型到应用</h2>
-            <p>跟着一条请求，看看每一层都做了什么。</p>
-          </div>
-          <button id="stack-play" class="stack-play" type="button" hidden>播放请求</button>
-        </figcaption>
-        <div class="stack-graphic">
-          <div class="stack-legend">
-            <span class="stack-request"><b aria-hidden="true">↓</b> 请求下行</span>
-            <span class="stack-response"><b aria-hidden="true">↑</b> 结果回传</span>
-            <span class="stack-sample"><b aria-hidden="true">⇢</b> 评测采样</span>
-          </div>
-          <div class="stack-path">
-            <div class="stack-tracks" aria-hidden="true">
-              <span class="stack-track stack-request"><i></i><i></i><i></i><span class="stack-signal"></span></span>
-              <span class="stack-track stack-response"><i></i><i></i><i></i><span class="stack-signal"></span></span>
-            </div>
-            <ol class="stack-layers" aria-label="在线请求经过的层级">
-              <li class="stack-layer">
-                <div class="stack-surface stack-context">
-                  <strong>用户应用</strong>
-                  <span>发送消息、逐段显示答案</span>
-                </div>
-                <span class="stack-observe-connector" aria-hidden="true"></span>
-              </li>
-              <li class="stack-layer" data-module="harness">
-                <button class="stack-surface" type="button" data-stack-module="harness" aria-controls="stack-readout" aria-pressed="true" disabled>
-                  <strong>Agent Harness</strong>
-                  <span>组装上下文、决定是否调用工具</span>
-                </button>
-                <span class="stack-observe-connector" aria-hidden="true"></span>
-              </li>
-              <li class="stack-layer" data-module="inference">
-                <button class="stack-surface" type="button" data-stack-module="inference" aria-controls="stack-readout" aria-pressed="false" disabled>
-                  <strong>推理与部署</strong>
-                  <span>排队、合批、流式返回 token</span>
-                </button>
-                <span class="stack-observe-connector" aria-hidden="true"></span>
-              </li>
-              <li class="stack-layer">
-                <div class="stack-surface stack-context">
-                  <strong>模型与算力</strong>
-                  <span>读取输入、逐步计算下一个 token</span>
-                </div>
-              </li>
-            </ol>
-          </div>
-          <div class="stack-observer" data-module="evaluation">
-            <div class="stack-observer-rail">
-              <button class="stack-observer-button" type="button" data-stack-module="evaluation" aria-controls="stack-readout" aria-pressed="false" disabled>
-                <strong>Agent 评测</strong>
-                <span class="stack-observer-note">旁路采样</span>
-                <span class="stack-observer-signals"><span>应用结果</span><span>执行轨迹</span><span>推理指标</span></span>
-              </button>
-            </div>
-          </div>
+    </section>
+    <section id="stack-map" class="explorer" aria-labelledby="explorer-title" hidden>
+      <header class="explorer-header">
+        <h2 id="explorer-title">架构探索器</h2>
+        <nav id="explorer-views" aria-label="架构层级"></nav>
+        <div class="explorer-playback" role="group" aria-label="回放控制">
+          <button id="stack-play" class="explorer-play" type="button">播放</button>
+          <button id="explorer-back" type="button">上一步</button>
+          <button id="stack-next" type="button">下一步</button>
+          <label class="explorer-rate"><span class="sr-only">播放速度</span><select id="explorer-rate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
         </div>
-        <div id="stack-execution" class="stack-execution" hidden>
-          <div class="stack-execution-head">
-            <span id="stack-step-count" class="stack-step-count"></span>
-            <div id="stack-progress" class="stack-progress" aria-hidden="true"></div>
-            <button id="stack-next" class="stack-next" type="button">下一步</button>
+      </header>
+      <div class="explorer-workspace">
+        <aside class="explorer-scenarios" aria-labelledby="scenario-title">
+          <h3 id="scenario-title">执行场景</h3>
+          <div id="explorer-scenarios"></div>
+        </aside>
+        <section class="explorer-canvas" aria-label="架构拓扑图">
+          <div class="explorer-caption">
+            <h3 id="explorer-scenario"></h3>
+            <p id="explorer-task"></p>
           </div>
-          <h3 id="stack-step-title"></h3>
-          <p id="stack-step-copy"></p>
-        </div>
-        <div id="stack-readout" class="stack-readout" data-module="harness">
-          <div class="stack-readout-copy" aria-live="polite" aria-atomic="true">
-            <h3 id="stack-responsibility-title">让模型持续完成任务</h3>
-            <p id="stack-responsibility">用会话和上下文组织步骤，调用模型、工具与执行环境。</p>
+          <div id="explorer-graph" class="explorer-graph">
+            <svg id="explorer-edges" aria-hidden="true"></svg>
+            <div id="explorer-particles" aria-hidden="true"></div>
+            <div id="explorer-nodes" role="group" aria-label="架构节点"></div>
           </div>
-          <a id="stack-catalog" class="stack-catalog" href="#catalog" hidden>查看 Harness 项目</a>
+          <div class="explorer-graph-footer">
+            <div id="explorer-legend" class="explorer-legend"></div>
+            <p id="explorer-highlight" hidden></p>
+          </div>
+        </section>
+        <aside class="explorer-inspector" aria-labelledby="explorer-inspector-title">
+          <div class="explorer-inspector-heading">
+            <h3 id="explorer-inspector-title">节点详情</h3>
+            <button id="explorer-follow" type="button" aria-pressed="true">跟随执行</button>
+          </div>
+          <div id="explorer-detail"></div>
+        </aside>
+      </div>
+      <section class="explorer-timeline" aria-labelledby="explorer-timeline-title">
+        <header class="explorer-timeline-head">
+          <h3 id="explorer-timeline-title">执行时间轴</h3>
+          <span id="explorer-trace" class="explorer-trace"></span>
+          <p id="explorer-metrics" class="explorer-metrics"></p>
+        </header>
+        <div class="explorer-seek">
+          <span id="explorer-now"></span>
+          <input id="explorer-seek" aria-label="跳到执行步骤" type="range" min="0" step="1" value="0">
         </div>
-        <p id="stack-status" class="stack-status" role="status"></p>
-      </figure>
+        <div id="explorer-events" class="explorer-events" role="group" aria-label="轨迹事件"></div>
+        <p id="explorer-announcement" class="sr-only" role="status"></p>
+      </section>
     </section>
     <section id="catalog" class="section" aria-labelledby="catalog-title">
       <div class="section-head">
-        <h2 id="catalog-title">项目目录</h2>
+        <h2 id="catalog-title">开源项目</h2>
         <label class="search"><span aria-hidden="true"></span><input type="search" id="search" placeholder="搜索当前分类" aria-label="搜索当前分类的项目、用途和技术关键词"></label>
       </div>
       <div class="toolbar">

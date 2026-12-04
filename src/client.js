@@ -75,108 +75,6 @@
     renderProjects();
   }
 
-  function initStackMap() {
-    const map = byId("stack-map");
-    const controls = [...map.querySelectorAll("[data-stack-module]")];
-    const readout = byId("stack-readout");
-    const catalog = byId("stack-catalog");
-    const play = byId("stack-play");
-    const next = byId("stack-next");
-    const status = byId("stack-status");
-    const layers = [...map.querySelectorAll(".stack-layer")];
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const responsibilities = {
-      harness: ["让模型持续完成任务", "用会话和上下文组织步骤，调用模型、工具与执行环境。", "查看 Harness 项目"],
-      inference: ["让模型稳定地提供推理服务", "统一请求入口，管理批次、KV 缓存和 GPU 计算，流式返回 token。", "查看推理项目"],
-      evaluation: ["验证效果，定位退化", "把应用结果、执行轨迹和推理指标变成可对照的测试与回归信号。", "查看评测项目"],
-    };
-
-    for (const control of controls) {
-      control.disabled = false;
-      control.addEventListener("click", () => {
-        const key = control.dataset.stackModule;
-        const [title, description, linkLabel] = responsibilities[key];
-        map.dataset.active = key;
-        readout.dataset.module = key;
-        for (const item of controls) item.setAttribute("aria-pressed", String(item === control));
-        byId("stack-responsibility-title").textContent = title;
-        byId("stack-responsibility").textContent = description;
-        catalog.textContent = linkLabel;
-      });
-    }
-    catalog.hidden = false;
-    catalog.addEventListener("click", () => {
-      search.value = "";
-      chooseModule(map.dataset.active);
-      [...filters.children].find((item) => item.dataset.module === map.dataset.active)?.focus({ preventScroll: true });
-    });
-
-    const requestSteps = [
-      { layer: 0, title: "应用发送请求", description: "用户输入「帮我总结这段文字」，应用把问题和原文发给 Agent。" },
-      { layer: 1, title: "Harness 组装上下文", description: "把系统指令、对话历史和原文放进模型请求，同时声明可用的工具。" },
-      { layer: 2, title: "推理服务安排批次", description: "请求进入队列。调度器参考 GPU 的可用资源，把可以一起算的请求放进同一批次。" },
-      { layer: 3, title: "GPU 读取输入（Prefill）", description: "模型处理输入 token，也就是切分后的文本片段，缓存中间结果并生成首个输出 token。" },
-      { layer: 3, title: "模型逐步续写（Decode）", description: "模型利用已有的缓存，一次计算下一个 token，逐步拼出总结。" },
-      { layer: 2, sample: "metrics", title: "推理服务流式回传", description: "服务边生成边发送 token，评测可从旁采集首字延迟和生成速度。" },
-      { layer: 1, sample: "trace", title: "Harness 处理模型输出", description: "普通文本转交应用。如果模型要求用工具，Harness 会执行工具，并可把结果送回模型继续处理。" },
-      { layer: 0, sample: "output", title: "应用逐段显示答案", description: "用户可以边生成边阅读。评测可以另行取样，检查总结有没有遗漏原文重点。" },
-    ];
-    const progress = requestSteps.map(() => node("span"));
-    const lastStep = requestSteps.length - 1;
-    let currentStep = 0;
-    let timer;
-
-    function showStep(index, announce = false) {
-      currentStep = index;
-      const { layer, sample, title, description } = requestSteps[index];
-      map.dataset.stage = String(index + 1);
-      map.dataset.direction = sample ? "up" : "down";
-      map.dataset.sample = sample ?? "";
-      map.style.setProperty("--flow-position", (layer / (layers.length - 1)) * 100 + "%");
-      for (const [position, item] of layers.entries()) item.toggleAttribute("data-executing", position === layer);
-      for (const [position, item] of progress.entries()) item.toggleAttribute("data-reached", position <= index);
-      byId("stack-step-count").textContent = "步骤 " + (index + 1) + " / " + requestSteps.length;
-      byId("stack-step-title").textContent = title;
-      byId("stack-step-copy").textContent = description;
-      next.textContent = index === lastStep ? "从头开始" : "下一步";
-      if (announce) status.textContent = "步骤 " + (index + 1) + "。" + title + "。" + description;
-    }
-
-    function stopPlayback() {
-      window.clearInterval(timer);
-      timer = undefined;
-      delete map.dataset.playing;
-      play.textContent = currentStep === lastStep ? "重播请求" : currentStep === 0 ? "播放请求" : "继续播放";
-    }
-
-    byId("stack-progress").append(...progress);
-    showStep(0);
-    byId("stack-execution").hidden = false;
-    play.hidden = motion.matches;
-    motion.addEventListener("change", () => {
-      stopPlayback();
-      play.hidden = motion.matches;
-    });
-    next.addEventListener("click", () => {
-      showStep(currentStep === lastStep ? 0 : currentStep + 1, true);
-      stopPlayback();
-    });
-    play.addEventListener("click", () => {
-      if (timer !== undefined) return stopPlayback();
-      if (currentStep === lastStep) showStep(0);
-      status.textContent = "";
-      map.dataset.playing = "true";
-      play.textContent = "暂停";
-      timer = window.setInterval(() => {
-        showStep(currentStep + 1);
-        if (currentStep === lastStep) {
-          stopPlayback();
-          status.textContent = "演示完成。应用收到回答，评测可以在旁路采样。";
-        }
-      }, 1420);
-    });
-  }
-
   function renderModule() {
     const detail = byId("module-detail");
     const module = modulesByKey.get(activeModule);
@@ -433,6 +331,7 @@
         buildChapter(project, chapter);
       }
       activeChapter = id;
+      explorer.pause();
       home.hidden = true;
       reader.hidden = false;
       byId("skip-link").href = `#study/${id}/${chapter.start ? "start" : "step-1"}`;
@@ -464,7 +363,7 @@
         compare.querySelector("summary").focus({ preventScroll: true });
         compare.scrollIntoView();
       } else if (returning) {
-        const destination = ["#catalog", "#patterns"].includes(location.hash) ? location.hash.slice(1) : "top";
+        const destination = ["#catalog", "#patterns", "#stack-map"].includes(location.hash) ? location.hash.slice(1) : "top";
         byId(destination).scrollIntoView();
       }
     }
@@ -645,6 +544,9 @@
     details.setAttribute("aria-label", "查看 " + project.name + " 源码架构");
     details.setAttribute("aria-haspopup", "dialog");
     details.addEventListener("click", () => showProject(project));
+    const locate = link("定位拓扑", "#stack-map", "detail-button locate-project");
+    locate.setAttribute("aria-label", "在拓扑中定位 " + project.name);
+    locate.addEventListener("click", () => explorer.locateProject(project));
     const compareLabel = node("label");
     const checkbox = node("input");
     checkbox.type = "checkbox";
@@ -656,11 +558,21 @@
       updateComparison();
     });
     compareLabel.append(checkbox, "加入对照");
-    actions.append(details, compareLabel);
+    actions.append(locate, details, compareLabel);
     article.dataset.project = project.id;
     const copy = node("div", undefined, "card-copy");
-    copy.append(node("h4", project.name), node("p", project.summary));
+    const scope = node("div", undefined, "project-scope");
+    for (const id of projectExplorerScopes(project)) scope.append(node("span", explorerScopes[id]));
+    copy.append(node("h4", project.name), node("p", project.summary), scope);
     article.append(copy, actions);
+    article.addEventListener("pointerenter", () => explorer.previewProject(project));
+    article.addEventListener("pointerleave", () => {
+      if (!article.contains(document.activeElement)) explorer.previewProject();
+    });
+    article.addEventListener("focusin", () => explorer.previewProject(project));
+    article.addEventListener("focusout", (event) => {
+      if (!article.contains(event.relatedTarget) && !article.matches(":hover")) explorer.previewProject();
+    });
     return article;
   }
 
@@ -681,6 +593,7 @@
   }
 
   function renderProjects() {
+    explorer.previewProject();
     const visible = getVisibleProjects(projects, activeModule, search.value);
     const module = modulesByKey.get(activeModule);
     const total = projects.filter((project) => project.module === activeModule).length;
@@ -775,7 +688,15 @@
     updateComparison();
     projectList.querySelector("input[type=checkbox]")?.focus();
   });
-  initStackMap();
+  const explorer = initExplorer({
+    projects,
+    showProject,
+    openCatalog: (key) => {
+      search.value = "";
+      chooseModule(key);
+      filters.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    },
+  });
   chooseModule(activeModule);
   window.addEventListener("hashchange", renderStudyLocation);
   renderStudyLocation();
