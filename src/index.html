@@ -19,6 +19,7 @@
           <h2 id="explorer-title" tabindex="-1">系统架构总览</h2>
           <button id="atlas-overview" type="button" hidden>返回总览</button>
           <button id="atlas-domain-parent" type="button" hidden></button>
+          <button id="atlas-preparation-parent" type="button" hidden>Model Preparation</button>
           <span id="atlas-current-level" hidden></span>
         </nav>
         <div class="atlas-run-controls" role="group" aria-label="模拟运行控制">
@@ -60,6 +61,7 @@
         <div class="atlas-graph-legend">
           <div id="atlas-legend"></div>
           <p id="explorer-highlight" hidden></p>
+          <button id="atlas-knowledge-jump" type="button" hidden>查看技术地图 ↓</button>
         </div>
       </div>
       <div class="atlas-detail-panels">
@@ -89,6 +91,7 @@
         <div id="explorer-events" class="atlas-events" role="group" aria-label="执行事件"></div>
         <p id="explorer-announcement" class="sr-only" role="status"></p>
       </section>
+      <section id="atlas-knowledge" aria-label="技术内容" tabindex="-1" hidden></section>
     </section>
     <section id="catalog" class="section" aria-labelledby="catalog-title">
       <div class="section-head">

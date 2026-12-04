@@ -1,0 +1,237 @@
+.explorer:has(#atlas-knowledge:not([hidden])) .explorer-timeline {
+  border-radius: 0;
+}
+#atlas-knowledge {
+  border-top: 1px solid var(--border);
+  padding: clamp(.7rem, 2vw, 1.3rem);
+  border-radius: 0 0 .68rem .68rem;
+  background: var(--panel);
+  scroll-margin: 1rem;
+  min-width: 0;
+  font-size: .85rem;
+}
+#atlas-knowledge h3, #atlas-knowledge h4, #atlas-knowledge h5 {
+  margin: 0 0 .35rem;
+  line-height: 1.4;
+}
+#atlas-knowledge h3 { font-size: 1.03rem }
+#atlas-knowledge h4 { font-size: .98rem }
+#atlas-knowledge h5 { font-size: .85rem; overflow-wrap: anywhere }
+#atlas-knowledge p { margin: .27rem 0 .75rem; color: var(--secondary) }
+#atlas-knowledge pre {
+  background: var(--canvas);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  margin: .28rem 0 .72rem;
+  padding: .63rem .75rem;
+  font: .75rem/1.55 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#atlas-knowledge button[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--domain-color);
+  background: color-mix(in srgb, var(--domain-color) 13%, var(--canvas));
+}
+#atlas-knowledge button:disabled { opacity: .55; cursor: default }
+#atlas-knowledge .prep-precision-summary[data-over-budget] { color: var(--failure) }
+#atlas-knowledge .prep-detail .prep-links a { color: var(--response) }
+#atlas-knowledge [data-mapped] { color: var(--response); font-weight: 700 }
+#atlas-knowledge-jump { margin-left: auto }
+.prep-module-group {
+  display: grid;
+  grid-template-columns: minmax(8rem, .23fr) minmax(0, 1fr);
+  gap: .35rem .9rem;
+  padding: .47rem 0;
+  align-items: baseline;
+}
+#atlas-knowledge .prep-module-group h4 { font-size: .77rem; color: var(--secondary); margin: 0 }
+.prep-module-row, .prep-tabs, .prep-links, .prep-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .37rem .55rem;
+}
+.prep-content { border-top: 1px solid var(--border); padding-top: .9rem; margin-top: .65rem; min-width: 0 }
+.prep-content .prep-tabs { margin: .62rem 0 1.02rem }
+.prep-tabs button { text-align: left; min-width: 9.5rem; padding: .4rem .62rem }
+.prep-tabs small { display: block; color: var(--secondary); font-size: .72rem }
+.prep-handoff, .prep-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: .4rem .58rem;
+  list-style: none;
+  padding: 0;
+  margin: .5rem 0 .75rem;
+}
+.prep-handoff li, .prep-flow li { display: flex; align-items: center; gap: .58rem; min-width: 0 }
+.prep-handoff li {
+  display: block;
+  position: relative;
+  flex: 1 1 10rem;
+  border-top: 1px solid var(--response);
+  padding: .5rem .18rem .24rem;
+}
+.prep-handoff li:not(:last-child)::after { content: "→"; color: var(--response); margin-left: .3rem }
+.prep-handoff small { display: block; color: var(--secondary) }
+.prep-flow li:not(:last-child)::after { content: "→"; font-family: var(--mono); color: var(--response) }
+.prep-flow li button { height: 100%; overflow-wrap: anywhere }
+.prep-flow { margin-block: .4rem }
+.prep-flow-down { color: var(--response); padding-left: .7rem; font-family: var(--mono) }
+.prep-experts { color: var(--control-flow); font-size: .78rem }
+.prep-experts li:not(:last-child)::after { color: var(--control-flow) }
+.prep-transformer, .prep-detail, .prep-io-grid section {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  padding: .68rem;
+}
+.prep-transformer {
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--border) .7px, transparent .85px);
+  background-size: 13px 13px;
+  margin: .65rem 0;
+  display: grid;
+  gap: .35rem;
+}
+.prep-block {
+  background: var(--panel);
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--response);
+  padding: .35rem .6rem;
+  margin: .1rem 0;
+}
+.prep-block-inner { display: grid; gap: .3rem; margin-top: .35rem }
+.prep-residual {
+  border-left: 1px dashed var(--control-flow);
+  padding: .2rem .45rem;
+}
+.prep-residual code { color: var(--secondary); overflow-wrap: anywhere }
+.prep-tensor-link { max-width: 100%; overflow-wrap: anywhere; margin: .19rem .26rem .19rem 0; text-align: left }
+.prep-lab { padding: .82rem 0 .5rem; border-top: 1px solid var(--border) }
+.prep-file-tree { min-width: 0 }
+.prep-files {
+  display: grid;
+  grid-template-columns: minmax(12rem, .36fr) minmax(0, 1fr);
+  gap: .65rem;
+}
+.prep-file-tree details {
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  margin-bottom: .38rem;
+  padding: .35rem;
+}
+.prep-file-tree summary { margin: .2rem .28rem .3rem; color: var(--secondary) }
+.prep-file-tree button {
+  width: 100%;
+  margin: .12rem 0;
+  text-align: left;
+  font: .73rem/1.35 var(--mono);
+  overflow-wrap: anywhere;
+}
+.prep-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: .48rem 0 .72rem;
+}
+.prep-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .77rem;
+  text-align: left;
+  line-height: 1.55;
+}
+.prep-table-scroll th, .prep-table-scroll td {
+  border-bottom: 1px solid var(--border);
+  padding: .42rem .55rem;
+  vertical-align: middle;
+}
+.prep-table-scroll th { color: var(--secondary); background: var(--canvas) }
+.prep-table-scroll code { overflow-wrap: anywhere }
+.prep-table-scroll td:has(code) { min-width: 8rem }
+.prep-table-scroll td button { text-align: left; min-width: 6rem }
+.prep-field { display: grid; gap: .25rem; color: var(--secondary); font-size: .78rem }
+.prep-field input[type="number"] { width: min(9rem, 100%) }
+.prep-field input[type="range"], #atlas-knowledge meter { accent-color: var(--response) }
+.prep-field textarea {
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  resize: vertical;
+  width: 100%;
+  padding: .45rem .6rem;
+  color: var(--text);
+  font: inherit;
+  font-size: .88rem;
+}
+.prep-io-path { color: var(--secondary); font: .75rem/1.45 var(--mono) }
+.prep-io-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+  margin: .6rem 0;
+}
+#atlas-knowledge .prep-io-grid pre { margin-bottom: 0 }
+.prep-tokens {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  gap: .25rem .34rem;
+  margin: 0 0 .62rem;
+}
+.prep-tokens li {
+  display: grid;
+  align-content: center;
+  gap: .05rem;
+  padding: .12rem .37rem;
+  min-width: 1.55rem;
+  text-align: center;
+  border-radius: .28rem;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+}
+.prep-tokens li:nth-child(3n) { border-color: #475a74; color: var(--request) }
+.prep-tokens li[data-special] { border-color: var(--control-flow); color: #d7c9f2 }
+.prep-tokens small { font: .67rem/1.2 var(--mono); color: var(--secondary) }
+#atlas-knowledge .prep-precision-summary { margin: .65rem 0 .3rem; color: var(--text); font-weight: 600 }
+#atlas-knowledge meter { width: min(30rem, 100%); height: .85rem }
+.prep-weight-chart { display: grid; gap: .3rem; width: min(40rem, 100%); margin: .55rem 0 .7rem }
+.prep-weight-row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 5rem;
+  gap: .45rem;
+  align-items: center;
+  color: var(--secondary);
+}
+.prep-weight-row strong { font-size: .79rem; text-align: right }
+.prep-weight-row span {
+  height: .48rem;
+  width: var(--weight-share);
+  background: var(--strong-line);
+  border-radius: 2px;
+}
+.prep-weight-row[data-selected] { color: var(--text) }
+.prep-weight-row[data-selected] span { background: var(--response) }
+.prep-disclosure, .prep-sources, .prep-quantization {
+  border-top: 1px solid var(--border);
+  padding: .57rem 0 .1rem;
+  margin-top: .57rem;
+}
+.prep-disclosure summary, .prep-block summary { cursor: pointer }
+.prep-project-links a, .prep-sources .prep-links a { color: var(--response) }
+.prep-sources .prep-links { margin-top: .44rem }
+.prep-roadmap { margin-block: .58rem }
+@media (max-width: 680px) {
+  .prep-module-group, .prep-files, .prep-io-grid { grid-template-columns: 1fr }
+  .prep-tabs button { flex: 1 1 8.5rem; min-width: 0 }
+  .prep-file-tree button { min-height: 2.2rem }
+  .prep-handoff li { flex-basis: 8rem }
+  .prep-weight-row { grid-template-columns: 2.7rem minmax(0, 1fr) 3.8rem }
+  .prep-detail { padding: .48rem }
+}

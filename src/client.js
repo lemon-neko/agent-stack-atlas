@@ -529,6 +529,16 @@
       explorer.locateProject(project);
     });
     sources.append(locate);
+    const technicalTopics = Object.values(preparationTopics).filter(({ implementationRefs }) => implementationRefs.includes(project.id));
+    for (const topic of technicalTopics) {
+      const entry = link("模型准备 · " + topic.subtitle, "#stack-map");
+      entry.addEventListener("click", (event) => {
+        event.preventDefault();
+        dialog.close();
+        explorer.openTopic(topic.id);
+      });
+      sources.append(entry);
+    }
     if (chapters[project.id]) sources.append(link("阅读通俗解析", "#study/" + project.id));
     body.append(
       node("span", project.role, "role"), title, node("p", project.summary),

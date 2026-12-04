@@ -1,4 +1,5 @@
 import { atlasEdges, atlasNodes } from "./explorer.mjs";
+import { preparationPrecisions } from "./model-preparation.mjs";
 
 export const simulationScenarios = {
   cold: { label: "冷启动 · 全链路", description: "加载模型、运行带工具的 Agent，再从旁路采集轨迹。" },
@@ -15,7 +16,7 @@ export const simulationProfiles = {
   mha: { label: "MHA 对照", layers: 32, heads: 32, headDim: 128 },
 };
 
-export const simulationPrecisions = { BF16: 16, INT8: 8, INT4: 4 };
+export const simulationPrecisions = preparationPrecisions;
 export const simulationBackends = {
   CUDA: { slots: 2, reserve: 1.25, memory: "设备显存" },
   Metal: { slots: 2, reserve: 1, memory: "统一内存" },

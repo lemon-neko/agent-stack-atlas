@@ -1,16 +1,4 @@
 #top.shell,.masthead.shell{width:min(1280px,calc(100% - clamp(1.5rem,6vw,5rem)))}
-#atlas-preview-root:has(#top:not([hidden])){
-  color-scheme:dark;
-  --paper:#0e1117;--sheet:#171e28;--surface:#202933;--ink:#d6deea;
-  --muted:#aab6c6;--subtle:#8e9eb3;--line:#303946;--strong-line:#526073;--accent:#a5d1ce;
-  --harness:#a591d8;--inference:#72b8b5;--evaluation:#c7a768
-}
-#top [data-module="harness"],#atlas-preview-root:has(#top:not([hidden])) #dialog [data-module="harness"]{--tint:#262034;--tone-border:#5a4d75}
-#top [data-module="inference"],#atlas-preview-root:has(#top:not([hidden])) #dialog [data-module="inference"]{--tint:#162c2e;--tone-border:#426965}
-#top [data-module="evaluation"],#atlas-preview-root:has(#top:not([hidden])) #dialog [data-module="evaluation"]{--tint:#2d281d;--tone-border:#665b3f}
-#atlas-preview-root:has(#top:not([hidden])) .brand-mark{background:#293542}
-#atlas-preview-root:has(#top:not([hidden])) .architecture{background:radial-gradient(circle,#2d3846 1px,transparent 1px) 0 0/15px 15px,var(--paper)}
-#atlas-preview-root:has(#top:not([hidden])) .architecture-arrows{color:#8f9fb5}
 .hero{display:block;padding:clamp(1.3rem,2.4vw,2rem) 0 1.25rem;border:0}
 .hero h1{margin:0 0 .4rem;font:640 clamp(1.9rem,4vw,3.45rem)/1.12 var(--sans);letter-spacing:-.061em;text-wrap:balance}
 .hero h1 span{color:#aebbcf}
@@ -18,13 +6,13 @@
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 .explorer{
-  --canvas:#10151d;--panel:#171e28;--control:#222b37;--border:#303946;--text:#d6deea;--secondary:#a9b6c7;--quiet:#8999af;
-  --request:#92b4e5;--response:#72b8b5;--control-flow:#a591d8;--observation:#c7a768;--dependency:#818fa3;--failure:#e0939c;
+  --panel:var(--sheet);--control:#222b37;--border:var(--line);--text:var(--ink);--secondary:#a9b6c7;--quiet:#8999af;
+  --request:#92b4e5;--response:var(--inference);--control-flow:var(--harness);--observation:var(--evaluation);--dependency:#818fa3;--failure:#e0939c;
   min-width:0;color-scheme:dark;border:1px solid var(--border);border-radius:.68rem;background:var(--canvas);color:var(--text)
 }
-.explorer [data-domain="harness"]{--domain-color:#a591d8}
-.explorer [data-domain="inference"]{--domain-color:#72b8b5}
-.explorer [data-domain="evaluation"]{--domain-color:#c7a768}
+.explorer [data-domain="harness"]{--domain-color:var(--harness)}
+.explorer [data-domain="inference"]{--domain-color:var(--inference)}
+.explorer [data-domain="evaluation"]{--domain-color:var(--evaluation)}
 .explorer [data-domain="app"]{--domain-color:#92b4e5}
 .explorer [data-flow="request"]{--flow:var(--request)}
 .explorer [data-flow="response"]{--flow:var(--response)}
@@ -108,7 +96,7 @@
 .atlas-packet-tail{fill:none;stroke:var(--flow);stroke-opacity:.55;stroke-width:1.5;stroke-linecap:round}
 .explorer .atlas-node{
   padding:4px 9px 4px 10px;min-height:0;overflow:hidden;text-align:left;border-color:#435160;border-left:2px solid var(--domain-color);
-  color:var(--text);background:#19222e;border-radius:7px
+  color:var(--text);background:var(--graph-node);border-radius:7px
 }
 .atlas-node strong,.atlas-node small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .atlas-node strong{font:660 15px/1.2 var(--sans)}

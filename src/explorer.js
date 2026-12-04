@@ -13,6 +13,8 @@ function initExplorer({ projects, showProject, openCatalog }) {
   const inspector = byId("atlas-inspector");
   const followButton = byId("explorer-follow");
   const mechanismPanel = byId("atlas-mechanism");
+  const knowledgePanel = byId("atlas-knowledge");
+  const knowledge = createAtlasKnowledge(knowledgePanel, { projects, showProject, openTopic, openNode: selectNode, stagePackage });
   const engine = createSimulationEngine(buildSimulationRun());
   const graph = createAtlasGraph({
     viewport: byId("atlas-viewport"), world: byId("atlas-world"),
@@ -23,6 +25,7 @@ function initExplorer({ projects, showProject, openCatalog }) {
   let domain = null;
   let mechanism = null;
   let selectedNode = null;
+  let selectedTopic = null;
   let selectedEvent = null;
   let pinnedProject = null;
   let following = false;
@@ -53,7 +56,7 @@ function initExplorer({ projects, showProject, openCatalog }) {
     ["parameters", "模型参数量 (B)", [.1, 400, .1]],
     ["precision", "权重精度", simulationPrecisions],
     ["backend", "硬件后端", simulationBackends],
-    ["capacity", "可用内存 (GiB)", [.25, 512, .25]],
+    ["capacity", "可用内存 (GiB)", [.25, 512, "any"]],
     ["profile", "KV 参考结构", simulationProfiles],
     ["inputTokens", "输入 Token", [1, 32768, 1]],
     ["outputTokens", "输出 Token", [1, 64, 1]],
@@ -92,6 +95,26 @@ function initExplorer({ projects, showProject, openCatalog }) {
       (estimate.slots ? "" : ` 单条序列最低需要约 ${formatAtlasGiB(estimate.required)}。`);
   }
 
+  function stagePackage(modelPackage) {
+    for (const [name, value] of Object.entries(deploymentSimulationFields(modelPackage))) {
+      settings.elements.namedItem(name).value = value;
+    }
+    settings.closest("details").open = true;
+    showEstimate();
+  }
+
+  function openTopic(id) {
+    const owner = preparationTopics[id]?.domainId ??
+      Object.keys(technicalDomains).find((key) => technicalDomains[key].some((item) => item.id === id));
+    if (!owner) return;
+    following = false;
+    navigate(owner, null, owner === domain ? selectedNode : null, id);
+    const target = byId("atlas-preparation-question") ?? byId("atlas-knowledge-content");
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "nearest" });
+  }
+
   function paintProject() {
     const project = projectPreview ?? pinnedProject;
     graph.highlight(project ? projectArchitectureNodes(project) : []);
@@ -100,21 +123,31 @@ function initExplorer({ projects, showProject, openCatalog }) {
     caption.textContent = project ? project.name + " · 已标出相关组件" : "";
   }
 
-  function navigate(nextDomain, nextMechanism = null, node = null) {
+  function navigate(nextDomain, nextMechanism = null, node = null, topic = null) {
     domain = nextDomain;
     mechanism = nextMechanism;
     selectedNode = node;
+    const knowledgeChanged = selectedTopic !== topic || knowledgePanel.dataset.domain !== (domain ?? "");
+    selectedTopic = topic;
     selectedEvent = null;
+    const preparationTopic = preparationTopics[topic];
+    const contentLabel = preparationTopic?.title ?? technicalDomains[domain]?.find(({ id }) => id === topic)?.title;
     byId("explorer-title").textContent = domain ? atlasDomains[domain].label : "系统架构总览";
     byId("atlas-overview").hidden = !domain;
-    byId("atlas-domain-parent").hidden = !mechanism;
+    byId("atlas-domain-parent").hidden = !(mechanism || contentLabel);
     byId("atlas-domain-parent").textContent = domain ? atlasDomains[domain].label : "";
-    byId("atlas-current-level").hidden = !mechanism;
-    byId("atlas-current-level").textContent = mechanism ? atlasMechanisms[mechanism].label : "";
-    root.dataset.level = mechanism ? "3" : domain ? "2" : "1";
+    byId("atlas-preparation-parent").hidden = !preparationTopic;
+    byId("atlas-current-level").hidden = !(mechanism || contentLabel);
+    byId("atlas-current-level").textContent = contentLabel ?? (mechanism ? atlasMechanisms[mechanism].label : "");
+    byId("atlas-knowledge-jump").hidden = !domain;
+    root.dataset.level = mechanism || preparationTopic ? "3" : domain ? "2" : "1";
     if (domain) root.dataset.domain = domain;
     else delete root.dataset.domain;
     graph.setFocus(domain, selectedNode);
+    if (knowledgeChanged) {
+      knowledgePanel.dataset.domain = domain ?? "";
+      knowledge.render(domain, topic);
+    }
     paintProject();
     render(true);
   }
@@ -137,7 +170,8 @@ function initExplorer({ projects, showProject, openCatalog }) {
     const id = event.targetNodeId;
     const targetDomain = atlasNodes[id].domain;
     if (focusDomain) {
-      navigate(targetDomain === "app" ? null : targetDomain, targetDomain === domain ? mechanism : null, id);
+      navigate(targetDomain === "app" ? null : targetDomain, targetDomain === domain ? mechanism : null,
+        id, targetDomain === domain ? selectedTopic : null);
       graph.fit(domain, true, id);
     }
     else {
@@ -180,6 +214,13 @@ function initExplorer({ projects, showProject, openCatalog }) {
         navigate(node.domain, node.mechanism, id);
         byId("atlas-current-level").scrollIntoView({ block: "nearest" });
       }));
+    }
+    const contentLinks = preparationTopicsForNode(id);
+    if (contentLinks.length) {
+      const links = atlasElement("div", undefined, "atlas-related");
+      links.append(atlasElement("span", "模型准备"));
+      for (const topic of contentLinks) links.append(atlasButton(topic.subtitle, () => openTopic(topic.id)));
+      detail.append(links);
     }
     const related = projects.filter((project) => projectArchitectureNodes(project).includes(id));
     if (!related.length || node.domain === "app") return;
@@ -326,7 +367,15 @@ function initExplorer({ projects, showProject, openCatalog }) {
     navigate(null);
     byId("explorer-title").focus({ preventScroll: true });
   });
-  byId("atlas-domain-parent").addEventListener("click", () => navigate(domain));
+  byId("atlas-domain-parent").addEventListener("click", () => {
+    navigate(domain);
+    byId("explorer-title").focus({ preventScroll: true });
+  });
+  byId("atlas-preparation-parent").addEventListener("click", () => openTopic("model-preparation"));
+  byId("atlas-knowledge-jump").addEventListener("click", () => {
+    knowledgePanel.focus({ preventScroll: true });
+    knowledgePanel.scrollIntoView({ block: "start" });
+  });
   byId("atlas-fit").addEventListener("click", () => graph.fit());
   byId("atlas-zoom-in").addEventListener("click", () => graph.zoom(1.2));
   byId("atlas-zoom-out").addEventListener("click", () => graph.zoom(1 / 1.2));
@@ -343,6 +392,7 @@ function initExplorer({ projects, showProject, openCatalog }) {
 
   return {
     pause,
+    openTopic,
     previewProject(project) {
       projectPreview = project;
       paintProject();
