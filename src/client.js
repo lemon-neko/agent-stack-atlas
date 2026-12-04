@@ -75,6 +75,63 @@
     renderProjects();
   }
 
+  function initStackMap() {
+    const map = byId("stack-map");
+    const controls = [...map.querySelectorAll("[data-stack-module]")];
+    const readout = byId("stack-readout");
+    const catalog = byId("stack-catalog");
+    const play = byId("stack-play");
+    const signal = byId("stack-signal");
+    const status = byId("stack-status");
+    const responsibilities = {
+      harness: ["让模型持续完成任务", "用会话和上下文组织步骤，调用模型、工具与执行环境。", "查看 Harness 项目"],
+      inference: ["让模型稳定地提供推理服务", "统一请求入口，管理批次、KV 缓存和 GPU 计算，流式返回 token。", "查看推理项目"],
+      evaluation: ["验证效果，定位退化", "把应用结果、执行轨迹和推理指标变成可对照的测试与回归信号。", "查看评测项目"],
+    };
+
+    for (const control of controls) {
+      control.disabled = false;
+      control.addEventListener("click", () => {
+        const key = control.dataset.stackModule;
+        const [title, description, linkLabel] = responsibilities[key];
+        map.dataset.active = key;
+        readout.dataset.module = key;
+        for (const item of controls) item.setAttribute("aria-pressed", String(item === control));
+        byId("stack-responsibility-title").textContent = title;
+        byId("stack-responsibility").textContent = description;
+        catalog.textContent = linkLabel;
+      });
+    }
+    catalog.hidden = false;
+    catalog.addEventListener("click", () => {
+      search.value = "";
+      chooseModule(map.dataset.active);
+      [...filters.children].find((item) => item.dataset.module === map.dataset.active)?.focus({ preventScroll: true });
+    });
+
+    function finishRequest() {
+      delete map.dataset.playing;
+      map.dataset.traced = "true";
+      play.removeAttribute("aria-disabled");
+      status.textContent = "请求从应用经过 Agent Harness 和推理服务，使用模型与算力生成结果，再返回应用。";
+    }
+
+    play.hidden = false;
+    play.addEventListener("click", () => {
+      if (map.dataset.playing) return;
+      status.textContent = "";
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        finishRequest();
+        return;
+      }
+      delete map.dataset.traced;
+      map.dataset.playing = "true";
+      play.setAttribute("aria-disabled", "true");
+    });
+    signal.addEventListener("animationend", finishRequest);
+    signal.addEventListener("animationcancel", finishRequest);
+  }
+
   function renderModule() {
     const detail = byId("module-detail");
     const module = modulesByKey.get(activeModule);
@@ -673,6 +730,7 @@
     updateComparison();
     projectList.querySelector("input[type=checkbox]")?.focus();
   });
+  initStackMap();
   chooseModule(activeModule);
   window.addEventListener("hashchange", renderStudyLocation);
   renderStudyLocation();

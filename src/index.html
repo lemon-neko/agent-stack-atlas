@@ -19,16 +19,62 @@
         </div>
         <p class="edition" id="hero-count"></p>
       </div>
-      <figure class="hero-lesson" data-module="inference">
-        <figcaption>
-          <span class="hero-lesson-title">TensorRT-LLM</span>
-          <span class="hero-lesson-question">一条请求如何变成一串输出？</span>
+      <figure id="stack-map" class="stack-map" data-active="harness">
+        <figcaption class="stack-heading">
+          <div>
+            <h2>从模型到应用</h2>
+            <p>一次 Agent 请求向下执行，结果返回应用。</p>
+          </div>
+          <button id="stack-play" class="stack-play" type="button" aria-describedby="stack-status" hidden>播放请求</button>
         </figcaption>
-        <ol>
-          <li><a href="#study/tensorrt-llm/step-1"><strong>请求入队</strong><span>文本变成生成任务</span></a></li>
-          <li><a href="#study/tensorrt-llm/step-3"><strong>批次调度</strong><span>GPU 这一轮先算什么</span></a></li>
-          <li><a href="#study/tensorrt-llm/step-5"><strong>输出返回</strong><span>从候选分数到文字</span></a></li>
-        </ol>
+        <div class="stack-graphic">
+          <div class="stack-path">
+            <span class="stack-track" aria-hidden="true"><span id="stack-signal" class="stack-signal"></span></span>
+            <ol class="stack-layers" aria-label="在线请求经过的层级">
+              <li class="stack-layer">
+                <div class="stack-surface stack-context">
+                  <strong>用户应用</strong>
+                  <span>接收需求，呈现结果</span>
+                </div>
+              </li>
+              <li class="stack-layer" data-module="harness">
+                <button class="stack-surface" type="button" data-stack-module="harness" aria-controls="stack-readout" aria-pressed="true" disabled>
+                  <strong>Agent Harness</strong>
+                  <span>组织上下文、工具与任务</span>
+                </button>
+              </li>
+              <li class="stack-layer" data-module="inference">
+                <button class="stack-surface" type="button" data-stack-module="inference" aria-controls="stack-readout" aria-pressed="false" disabled>
+                  <strong>推理与部署</strong>
+                  <span>托管模型、调度请求、生成 token</span>
+                </button>
+              </li>
+              <li class="stack-layer">
+                <div class="stack-surface stack-context">
+                  <strong>模型与算力</strong>
+                  <span>模型权重、分词器、GPU</span>
+                </div>
+              </li>
+            </ol>
+          </div>
+          <div class="stack-observer" data-module="evaluation">
+            <div class="stack-observer-rail">
+              <button class="stack-observer-button" type="button" data-stack-module="evaluation" aria-controls="stack-readout" aria-pressed="false" disabled>
+                <strong>Agent 评测</strong>
+                <span class="stack-observer-note">跨层观察</span>
+                <span class="stack-observer-signals"><span>应用结果</span><span>执行轨迹</span><span>推理指标</span></span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="stack-readout" class="stack-readout" data-module="harness">
+          <div class="stack-readout-copy" aria-live="polite" aria-atomic="true">
+            <h3 id="stack-responsibility-title">让模型持续完成任务</h3>
+            <p id="stack-responsibility">用会话和上下文组织步骤，调用模型、工具与执行环境。</p>
+          </div>
+          <a id="stack-catalog" class="stack-catalog" href="#catalog" hidden>查看 Harness 项目</a>
+        </div>
+        <p id="stack-status" class="stack-status" role="status"></p>
       </figure>
     </section>
     <section id="catalog" class="section" aria-labelledby="catalog-title">
