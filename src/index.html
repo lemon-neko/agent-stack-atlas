@@ -23,36 +23,47 @@
         <figcaption class="stack-heading">
           <div>
             <h2>从模型到应用</h2>
-            <p>一次 Agent 请求向下执行，结果返回应用。</p>
+            <p>跟着一条请求，看看每一层都做了什么。</p>
           </div>
-          <button id="stack-play" class="stack-play" type="button" aria-describedby="stack-status" hidden>播放请求</button>
+          <button id="stack-play" class="stack-play" type="button" hidden>播放请求</button>
         </figcaption>
         <div class="stack-graphic">
+          <div class="stack-legend">
+            <span class="stack-request"><b aria-hidden="true">↓</b> 请求下行</span>
+            <span class="stack-response"><b aria-hidden="true">↑</b> 结果回传</span>
+            <span class="stack-sample"><b aria-hidden="true">⇢</b> 评测采样</span>
+          </div>
           <div class="stack-path">
-            <span class="stack-track" aria-hidden="true"><span id="stack-signal" class="stack-signal"></span></span>
+            <div class="stack-tracks" aria-hidden="true">
+              <span class="stack-track stack-request"><i></i><i></i><i></i><span class="stack-signal"></span></span>
+              <span class="stack-track stack-response"><i></i><i></i><i></i><span class="stack-signal"></span></span>
+            </div>
             <ol class="stack-layers" aria-label="在线请求经过的层级">
               <li class="stack-layer">
                 <div class="stack-surface stack-context">
                   <strong>用户应用</strong>
-                  <span>接收需求，呈现结果</span>
+                  <span>发送消息、逐段显示答案</span>
                 </div>
+                <span class="stack-observe-connector" aria-hidden="true"></span>
               </li>
               <li class="stack-layer" data-module="harness">
                 <button class="stack-surface" type="button" data-stack-module="harness" aria-controls="stack-readout" aria-pressed="true" disabled>
                   <strong>Agent Harness</strong>
-                  <span>组织上下文、工具与任务</span>
+                  <span>组装上下文、决定是否调用工具</span>
                 </button>
+                <span class="stack-observe-connector" aria-hidden="true"></span>
               </li>
               <li class="stack-layer" data-module="inference">
                 <button class="stack-surface" type="button" data-stack-module="inference" aria-controls="stack-readout" aria-pressed="false" disabled>
                   <strong>推理与部署</strong>
-                  <span>托管模型、调度请求、生成 token</span>
+                  <span>排队、合批、流式返回 token</span>
                 </button>
+                <span class="stack-observe-connector" aria-hidden="true"></span>
               </li>
               <li class="stack-layer">
                 <div class="stack-surface stack-context">
                   <strong>模型与算力</strong>
-                  <span>模型权重、分词器、GPU</span>
+                  <span>读取输入、逐步计算下一个 token</span>
                 </div>
               </li>
             </ol>
@@ -61,11 +72,20 @@
             <div class="stack-observer-rail">
               <button class="stack-observer-button" type="button" data-stack-module="evaluation" aria-controls="stack-readout" aria-pressed="false" disabled>
                 <strong>Agent 评测</strong>
-                <span class="stack-observer-note">跨层观察</span>
+                <span class="stack-observer-note">旁路采样</span>
                 <span class="stack-observer-signals"><span>应用结果</span><span>执行轨迹</span><span>推理指标</span></span>
               </button>
             </div>
           </div>
+        </div>
+        <div id="stack-execution" class="stack-execution" hidden>
+          <div class="stack-execution-head">
+            <span id="stack-step-count" class="stack-step-count"></span>
+            <div id="stack-progress" class="stack-progress" aria-hidden="true"></div>
+            <button id="stack-next" class="stack-next" type="button">下一步</button>
+          </div>
+          <h3 id="stack-step-title"></h3>
+          <p id="stack-step-copy"></p>
         </div>
         <div id="stack-readout" class="stack-readout" data-module="harness">
           <div class="stack-readout-copy" aria-live="polite" aria-atomic="true">

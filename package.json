@@ -1,6 +1,6 @@
 {
   "name": "agent-stack-atlas",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "A visual field guide to open-source agent harnesses, evaluations and inference.",
   "license": "MIT",
