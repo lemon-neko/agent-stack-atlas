@@ -19,6 +19,7 @@
   const reader = byId("study-reader");
   const home = byId("top");
   const chapters = research?.chapters ?? {};
+  const chapterArchitectureTitle = "模块职责与代码结构";
   let activeModule = modules[0].key;
   let activeChapter;
 
@@ -102,7 +103,7 @@
 
   function renderReadingShelf() {
     const shelf = byId("reading-shelf");
-    const ids = activeModule === "inference" ? research?.comparison.projects ?? [] : Object.keys(chapters);
+    const ids = Object.keys(chapters);
     const matching = ids.filter((id) => projectsById.get(id).module === activeModule);
     shelf.replaceChildren();
     if (!matching.length) return;
@@ -140,8 +141,9 @@
     const body = table.createTBody();
     for (const [label, ...values] of rows) {
       const row = body.insertRow();
-      const cell = node("th", label);
+      const cell = node("th");
       cell.scope = "row";
+      cell.append(label);
       row.append(cell);
       for (const value of values) row.insertCell().textContent = value;
     }
@@ -210,6 +212,170 @@
     return figure;
   }
 
+  function chapterDirectoryTree(project, annotatedDirectories, snapshot) {
+    const revision = project.architecture.sha;
+    const submodules = snapshot?.submodules ?? [];
+    const directories = snapshot ? [
+      ...snapshot.directories.map(([path, fileCount, files]) => ({ path, fileCount, files })),
+      ...submodules.map(([path, repository, commit]) => ({ path, repository, commit })),
+    ] : annotatedDirectories;
+    const notes = new Map(annotatedDirectories.map((directory) => [directory.path, directory]));
+    const order = new Map(annotatedDirectories.map(({ path }, index) => [path, index]));
+    const figure = node("figure", undefined, "lesson-figure source-tree-figure");
+    const layout = node("div", undefined, "source-tree-layout");
+    const tree = node("div", undefined, "source-tree-pane");
+    const detail = node("section", undefined, "source-tree-detail");
+    detail.setAttribute("aria-label", "目录功能设计");
+    detail.setAttribute("aria-live", "polite");
+    const children = new Map();
+    const controls = new Map();
+    let selectedPath;
+    let selected;
+
+    for (const directory of directories) {
+      const parent = directory.path.split("/").slice(0, -1).join("/");
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(directory);
+    }
+    for (const siblings of children.values()) {
+      siblings.sort((a, b) => (order.get(a.path) ?? order.size) - (order.get(b.path) ?? order.size));
+    }
+    const initialDirectory = children.get("")[0];
+
+    function selectDirectory(directory, control) {
+      selected?.removeAttribute("aria-current");
+      controls.get(selectedPath)?.removeAttribute("aria-current");
+      selectedPath = directory.path;
+      selected = control;
+      selected.setAttribute("aria-current", "true");
+      controls.get(selectedPath)?.setAttribute("aria-current", "true");
+      const note = notes.get(directory.path);
+      const links = node("div", undefined, "source-links");
+      detail.replaceChildren(node("h3", directory.path + "/"));
+      if (directory.repository) {
+        detail.append(
+          node("p", `Git 子模块 · 固定提交 ${directory.commit.slice(0, 7)}，源码由独立仓库管理。`),
+          links,
+        );
+        links.append(source("GitHub 子模块 ↗", `${directory.repository}/tree/${directory.commit}`));
+        return;
+      }
+      links.append(source("GitHub 目录 ↗", `${project.repo}/tree/${revision}/${directory.path}`));
+      for (const file of note?.files ?? directory.files) {
+        links.append(source(file, `${project.repo}/blob/${revision}/${directory.path}/${file}`));
+      }
+      if (snapshot) {
+        const count = children.get(directory.path)?.length ?? 0;
+        const childLabel = submodules.length ? "个直属子目录或子模块" : "个直属子目录";
+        detail.append(node("p", `${count} ${childLabel} · ${directory.fileCount} 个直属文件`));
+      }
+      if (note) {
+        detail.append(node("h4", "目录职责"), node("p", note.work), node("h4", "设计边界"), node("p", note.boundary));
+      }
+      detail.append(links);
+    }
+
+    function connectDirectory(directory, control) {
+      control.title = directory.path + "/";
+      if (directory.path === selectedPath) control.setAttribute("aria-current", "true");
+      control.addEventListener("click", () => selectDirectory(directory, control));
+      return control;
+    }
+
+    function branch(parent) {
+      const list = node("ul", undefined, "source-tree-branches");
+      for (const directory of children.get(parent)) {
+        const item = node("li");
+        const name = directory.path.split("/").at(-1) + "/";
+        let control;
+        if (children.has(directory.path)) {
+          const group = node("details");
+          group.open = !snapshot && directory === initialDirectory;
+          control = node("summary", name);
+          group.append(control);
+          if (group.open) group.append(branch(directory.path));
+          group.addEventListener("toggle", () => {
+            if (group.open && group.childElementCount === 1) group.append(branch(directory.path));
+          });
+          item.append(group);
+        } else {
+          control = button(name);
+          item.append(control);
+        }
+        connectDirectory(directory, control);
+        controls.set(directory.path, control);
+        list.append(item);
+      }
+      return list;
+    }
+
+    const root = source(project.repo.split("/").slice(-2).join("/") + "/", `${project.repo}/tree/${revision}`);
+    root.className = "source-tree-root";
+    const header = node("div", undefined, "source-tree-header");
+    const search = node("input", undefined, "source-tree-search");
+    search.type = "search";
+    search.placeholder = "搜索目录路径";
+    search.setAttribute("aria-label", "搜索源码目录路径");
+    header.append(root, search);
+    const status = node("p", undefined, "source-tree-status");
+    status.setAttribute("role", "status");
+    const matches = node("ul", undefined, "source-tree-results");
+    matches.hidden = true;
+    const browsing = branch("");
+    search.addEventListener("input", () => {
+      const query = search.value.trim().replace(/^\/+|\/+$/gu, "").toLowerCase();
+      matches.hidden = !query;
+      browsing.hidden = Boolean(query);
+      if (!query) {
+        status.textContent = "";
+        matches.replaceChildren();
+        return;
+      }
+      const results = directories.filter(({ path }) => path.toLowerCase().includes(query));
+      const limit = 50;
+      status.textContent = results.length
+        ? `找到 ${results.length} 个目录${results.length > limit ? `，显示前 ${limit} 个` : ""}`
+        : "没有匹配的目录";
+      matches.replaceChildren(...results.slice(0, limit).map((directory) => {
+        const item = node("li");
+        item.append(connectDirectory(directory, button(directory.path + "/")));
+        return item;
+      }));
+    });
+    tree.append(header, status, browsing, matches);
+    layout.append(tree, detail);
+    const caption = node("figcaption", "源码目录图");
+    const directoryCount = directories.length - submodules.length;
+    const submoduleCount = submodules.length ? ` · ${submodules.length} 个子模块` : "";
+    caption.append(node("span", `${directoryCount.toLocaleString("zh-CN")} 个目录${submoduleCount}`, "source-tree-total"));
+    figure.append(caption, layout);
+    selectDirectory(initialDirectory, controls.get(initialDirectory.path));
+    return figure;
+  }
+
+  function chapterArchitecture(project, architecture, headingId) {
+    const block = node("section", undefined, "study-section study-architecture");
+    const heading = node("h2", chapterArchitectureTitle);
+    heading.id = headingId;
+    heading.tabIndex = -1;
+    const linkedTitle = ({ title, source: { path, start, end } }) =>
+      source(title, codeURL(project, path, start, end));
+    const phases = architecture.phases.map((phase) => [linkedTitle(phase), phase.work]);
+    const modules = architecture.modules.map((module) => [linkedTitle(module), module.work, module.boundary]);
+    block.append(heading, node("p", architecture.intro));
+    const directoryTree = research.directoryTrees?.[project.id];
+    if (architecture.directories || directoryTree) {
+      block.append(chapterDirectoryTree(project, architecture.directories ?? [], directoryTree));
+    }
+    block.append(
+      readingTable("准备与执行", ["阶段", "执行职责"], phases),
+      readingTable("模块分工与源码入口", ["模块 · 点击查看源码", "负责什么", "为什么独立拆分"], modules),
+      readingTable("交接数据与运行状态", ["对象", "跨模块传递的信息"], architecture.handoffs),
+      node("p", architecture.note, "study-example"),
+    );
+    return block;
+  }
+
   function buildChapter(project, chapter) {
     const path = "#study/" + project.id;
     const header = node("header", undefined, "study-header");
@@ -227,11 +393,21 @@
     nav.setAttribute("aria-label", "本章目录");
     const contents = node("ol");
     const article = node("article", undefined, "study-article");
+    if (chapter.architecture) {
+      const location = path + "/architecture";
+      const item = node("li");
+      item.append(link(chapterArchitectureTitle, location));
+      contents.append(item);
+      article.append(chapterArchitecture(project, chapter.architecture, location.slice(1)));
+    }
     if (chapter.start) {
       const start = node("section", undefined, "study-start");
       const heading = node("h2", chapter.start.title);
-      heading.id = "start";
+      heading.id = path.slice(1) + "/start";
       heading.tabIndex = -1;
+      const item = node("li");
+      item.append(link(chapter.start.title, path + "/start"));
+      contents.append(item);
       const terms = node("dl", undefined, "study-terms");
       for (const [term, meaning] of chapter.start.terms) {
         const pair = node("div");
@@ -250,7 +426,7 @@
       contents.append(item);
       const block = node("section", undefined, "study-section");
       const heading = node("h2", section.title);
-      heading.id = id;
+      heading.id = path.slice(1) + "/" + id;
       heading.tabIndex = -1;
       const refs = node("details", undefined, "study-sources");
       const list = node("ul");
@@ -271,13 +447,12 @@
       article.append(block);
     }
     const labHeading = node("h2", "动手试一试");
-    labHeading.id = "lab";
+    labHeading.id = path.slice(1) + "/lab";
     labHeading.tabIndex = -1;
     const last = node("li");
     last.append(link(labHeading.textContent, path + "/lab"));
     contents.append(last);
     nav.append(node("h2", "本章目录"));
-    if (chapter.start) nav.append(link(chapter.start.title, path + "/start", "study-toc-start"));
     nav.append(contents);
 
     const lab = node("section", undefined, "study-lab");
@@ -291,7 +466,7 @@
 
     const footer = node("footer", undefined, "study-footer");
     footer.append(source("本章对应的源码版本", `${project.repo}/commit/${project.architecture.sha}`));
-    if (project.module === "inference") footer.append(link("查看三套引擎对照", "#compare-engines"));
+    if (research.comparison.projects.includes(project.id)) footer.append(link("查看三套引擎对照", "#compare-engines"));
     article.append(footer);
     const layout = node("div", undefined, "study-layout");
     const rail = node("aside", undefined, "study-rail");
@@ -316,7 +491,7 @@
   }
 
   function renderStudyLocation() {
-    const [, id, section] = location.hash.match(/^#study\/([a-z0-9-]+)(?:\/(start|step-\d+|lab))?$/u) ?? [];
+    const [, id, section] = location.hash.match(/^#study\/([a-z0-9-]+)(?:\/(start|architecture|step-\d+|lab))?$/u) ?? [];
     const project = projectsById.get(id);
     const chapter = chapters[id];
     if (project && chapter) {
@@ -333,14 +508,15 @@
       explorer.pause();
       home.hidden = true;
       reader.hidden = false;
-      byId("skip-link").href = `#study/${id}/${chapter.start ? "start" : "step-1"}`;
+      const firstSection = chapter.architecture ? "architecture" : chapter.start ? "start" : "step-1";
+      byId("skip-link").href = `#study/${id}/${firstSection}`;
       byId("skip-link").textContent = "跳到章节正文";
       document.title = project.name + " · Agent Stack Atlas";
       for (const entry of reader.querySelectorAll(".study-toc a")) {
         if (entry.getAttribute("href") === location.hash) entry.setAttribute("aria-current", "location");
         else entry.removeAttribute("aria-current");
       }
-      const target = (section && byId(section)) || byId("study-title");
+      const target = (section && byId(location.hash.slice(1))) || byId("study-title");
       target.focus({ preventScroll: true });
       if (section) target.scrollIntoView();
       else window.scrollTo(0, 0);
@@ -540,6 +716,7 @@
       sources.append(entry);
     }
     if (chapters[project.id]) sources.append(link("阅读通俗解析", "#study/" + project.id));
+    if (chapters[project.id]?.architecture) sources.append(link(chapterArchitectureTitle, "#study/" + project.id + "/architecture"));
     body.append(
       node("span", project.role, "role"), title, node("p", project.summary),
       node("h3", "源码架构"), architecture(project),

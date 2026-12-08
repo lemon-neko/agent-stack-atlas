@@ -59,6 +59,12 @@ export const projectGroups = {
         "ollama",
         "mlx-lm"
       ]
+    ],
+    [
+      "张量运行时与编译",
+      [
+        "pytorch"
+      ]
     ]
   ]
 };
@@ -114,7 +120,7 @@ export function validateAtlas(atlas) {
   if (atlas.research) validateResearch(atlas.research, projects);
 }
 
-function validateResearch({ chapters, comparison }, projects) {
+function validateResearch({ chapters, comparison, directoryTrees = {} }, projects) {
   const byId = new Map(projects.map((project) => [project.id, project]));
   for (const [id, chapter] of Object.entries(chapters)) {
     if (!/^[a-f0-9]{40}$/u.test(byId.get(id)?.architecture.sha ?? "") ||
@@ -132,12 +138,19 @@ function validateResearch({ chapters, comparison }, projects) {
         !chapter.sections.every(({ feature, example }) => feature?.trim() && example?.trim()))) {
       throw new Error("Incomplete beginner learning path: " + id);
     }
+    if (chapter.architecture && !validChapterArchitecture(chapter.architecture)) {
+      throw new Error("Invalid research architecture: " + id);
+    }
     for (const { title, text, sources } of chapter.sections) {
-      if (!title || !text || !sources.length || sources.some(({ label, path, start, end }) =>
-        !label || !/^[\w.-]+(?:\/[\w.-]+)*$/u.test(path) || /(?:^|\/)\.\.(?:\/|$)/u.test(path) ||
-        !Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start)) {
+      if (!title || !text || !sources.length || sources.some((source) => !source.label || !validResearchSource(source))) {
         throw new Error("Invalid research source: " + id);
       }
+    }
+  }
+  for (const [id, snapshot] of Object.entries(directoryTrees)) {
+    const chapter = chapters[id];
+    if (!chapter?.architecture || !validDirectoryTree(snapshot, byId.get(id)?.architecture.sha, chapter.architecture.directories ?? [])) {
+      throw new Error("Invalid repository directory tree: " + id);
     }
   }
   const ids = comparison.projects;
@@ -147,6 +160,62 @@ function validateResearch({ chapters, comparison }, projects) {
       comparison.rows.some((row) => row.length !== ids.length + 1 || row.some((cell) => !cell))) {
     throw new Error("Invalid inference research comparison");
   }
+}
+
+function validResearchPath(path) {
+  return typeof path === "string" && /^[\w.@+-]+(?:\/[\w.@+-]+)*$/u.test(path) &&
+    path.split("/").every((part) => part !== "." && part !== "..");
+}
+
+function validResearchSource(source) {
+  const { path, start, end } = source ?? {};
+  return validResearchPath(path) && Number.isInteger(start) && Number.isInteger(end) && start >= 1 && end >= start;
+}
+
+function validChapterDirectories(directories) {
+  if (!Array.isArray(directories) || !directories.length) return false;
+  const paths = new Set(directories.map((directory) => directory?.path));
+  return paths.size === directories.length && directories.every((directory) => {
+    const { path, work, boundary, files } = directory ?? {};
+    if (!validResearchPath(path) || !isTextPair([work, boundary]) ||
+        !Array.isArray(files) || !files.length || !files.every(validResearchPath)) return false;
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    return !path.includes("/") || paths.has(parent);
+  });
+}
+
+function validDirectoryTree(snapshot, revision, notes) {
+  if (snapshot?.revision !== revision || !Array.isArray(snapshot?.directories) || !snapshot.directories.length) return false;
+  const paths = new Set();
+  for (const entry of snapshot.directories) {
+    if (!Array.isArray(entry) || entry.length !== 3) return false;
+    const [path, fileCount, files] = entry;
+    if (!validResearchPath(path) || paths.has(path) || !Number.isSafeInteger(fileCount) || fileCount < 0 ||
+        !Array.isArray(files) || files.length > fileCount || files.some((file) => !validResearchPath(file) || file.includes("/"))) return false;
+    paths.add(path);
+  }
+  const submodules = snapshot.submodules ?? [];
+  if (!Array.isArray(submodules)) return false;
+  const submodulePaths = new Set();
+  for (const entry of submodules) {
+    if (!Array.isArray(entry) || entry.length !== 3) return false;
+    const [path, repository, commit] = entry;
+    if (!validResearchPath(path) || paths.has(path) || submodulePaths.has(path) ||
+        (path.includes("/") && !paths.has(path.slice(0, path.lastIndexOf("/")))) ||
+        !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/u.test(repository) || !/^[a-f0-9]{40}$/u.test(commit)) return false;
+    submodulePaths.add(path);
+  }
+  return notes.every(({ path }) => paths.has(path)) && snapshot.directories.every(([path]) =>
+    !path.includes("/") || paths.has(path.slice(0, path.lastIndexOf("/"))));
+}
+
+function validChapterArchitecture({ intro, note, phases, modules, handoffs, directories }) {
+  return isTextPair([intro, note]) && Array.isArray(phases) && phases.length >= 2 &&
+    phases.every(({ title, work, source }) => isTextPair([title, work]) && validResearchSource(source)) &&
+    Array.isArray(modules) && modules.length > 0 && modules.every(({ title, work, boundary, source }) =>
+      isTextPair([title, work]) && typeof boundary === "string" && boundary.trim() && validResearchSource(source)) &&
+    Array.isArray(handoffs) && handoffs.length > 0 && handoffs.every(isTextPair) &&
+    (directories === undefined || validChapterDirectories(directories));
 }
 
 function isTextPair(pair) {

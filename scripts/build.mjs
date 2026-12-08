@@ -3,7 +3,7 @@ import { validateAtlas } from "../src/catalog.mjs";
 import { renderPage } from "./render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-const [template, style, explorerStyle, preparationStyle, catalogSource, explorerSource, simulationSource, technicalContent, preparationSource, graphUI, mechanismsUI, preparationUI, explorerUI, client, data, research] = await Promise.all([
+const [template, style, explorerStyle, preparationStyle, catalogSource, explorerSource, simulationSource, technicalContent, preparationSource, graphUI, mechanismsUI, preparationUI, explorerUI, client, data, research, sourceTrees] = await Promise.all([
   read("src/index.html"),
   read("src/styles.css"),
   read("src/explorer.css"),
@@ -20,10 +20,12 @@ const [template, style, explorerStyle, preparationStyle, catalogSource, explorer
   read("src/client.js"),
   read("data/atlas.json"),
   read("data/research.json"),
+  read("data/source-trees.json"),
 ]);
 
 const atlas = JSON.parse(data);
 atlas.research = JSON.parse(research);
+atlas.research.directoryTrees = JSON.parse(sourceTrees);
 validateAtlas(atlas);
 const shared = [catalogSource, explorerSource, technicalContent, preparationSource, simulationSource].map((source) =>
   source.replace(/^import .*;\n/gmu, "").replace(/^export (?=(function|const) )/gmu, "")).join("\n");

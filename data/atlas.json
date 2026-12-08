@@ -2922,6 +2922,133 @@
         "note": "此图对应常规 PyExecutor 循环。其他执行模式会改变批次编排与并行时序。",
         "sha": "b9c1295a2013131db4db63daf29e8f45722f1fc6"
       }
+    },
+    {
+      "module": "inference",
+      "id": "pytorch",
+      "name": "PyTorch",
+      "role": "张量运行时与编译",
+      "repo": "https://github.com/pytorch/pytorch",
+      "doc": "https://docs.pytorch.org/docs/2.15/",
+      "docLabel": "PyTorch 2.15 官方文档",
+      "summary": "提供张量、模型模块、自动微分、设备算子与图编译。本页沿 nn.Linear 前向理解推理引擎依赖的底层执行能力。",
+      "flow": [
+        "nn.Module 前向",
+        "ATen 算子",
+        "Dispatcher",
+        "CPU／CUDA 执行"
+      ],
+      "highlights": [
+        [
+          "算子与设备实现解耦",
+          "同一算子按张量和执行上下文选择实现。有偏置的二维 Linear 可进一步走 addmm 的设备实现。"
+        ],
+        [
+          "可选图编译路径",
+          "torch.compile 通过 TorchDynamo 捕获可编译片段，默认交给 TorchInductor 优化。"
+        ]
+      ],
+      "fit": "阅读模型前向、排查算子与设备性能，理解推理引擎如何调用底层张量运行时。",
+      "tradeoff": "eager 便于定位逐算子行为。图编译的首轮成本、图断开和重编译需要结合实际输入形状评估。",
+      "tags": [
+        "ATen",
+        "Dispatcher",
+        "TorchDynamo",
+        "TorchInductor",
+        "张量运行时",
+        "CUDA"
+      ],
+      "verified": "2026-12-08",
+      "architecture": {
+        "files": [
+          "torch/nn/modules/module.py",
+          "torch/nn/modules/linear.py",
+          "aten/src/ATen/native/Linear.cpp",
+          "aten/src/ATen/core/dispatch/Dispatcher.h",
+          "aten/src/ATen/native/LinearAlgebra.cpp",
+          "aten/src/ATen/native/cuda/Blas.cpp"
+        ],
+        "rows": [
+          [
+            ".",
+            "module",
+            "."
+          ],
+          [
+            ".",
+            "linear",
+            "."
+          ],
+          [
+            ".",
+            "aten",
+            "."
+          ],
+          [
+            ".",
+            "dispatcher",
+            "."
+          ],
+          [
+            "cpu",
+            ".",
+            "cuda"
+          ]
+        ],
+        "nodes": {
+          "module": [
+            "nn.Module.__call__",
+            "进入模块调用和前向",
+            0,
+            1783,
+            1798
+          ],
+          "linear": [
+            "Linear.forward",
+            "把输入、权重和偏置交给 F.linear",
+            1,
+            130,
+            134
+          ],
+          "aten": [
+            "ATen linear",
+            "二维有偏置的常见路径转入 addmm",
+            2,
+            88,
+            112
+          ],
+          "dispatcher": [
+            "Dispatcher · addmm",
+            "按 DispatchKeySet 选择实现",
+            3,
+            784,
+            807
+          ],
+          "cpu": [
+            "CPU addmm",
+            "矩阵乘法与偏置计算",
+            4,
+            1509,
+            1541
+          ],
+          "cuda": [
+            "CUDA addmm",
+            "调用 CUDA BLAS 矩阵乘法",
+            5,
+            786,
+            839
+          ]
+        },
+        "edges": [
+          "module>linear",
+          "linear>aten",
+          "aten>dispatcher",
+          "dispatcher>cpu",
+          "dispatcher>cuda"
+        ],
+        "note": "图中聚焦 PyTorch 2.15.0 的 eager 路径。对于常见有偏置的二维 Linear，原生 linear 实现会调用 addmm。图中展开的是 addmm 的后端分发。",
+        "sha": "31a77fc9c0a7c6fff15a1ff58c743f53b1a9d457"
+      }
     }
   ],
   "patterns": [

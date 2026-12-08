@@ -308,7 +308,7 @@
       "answer": "TensorRT-LLM 把已有的大模型跑成推理服务。它负责接请求、安排 GPU 计算、管理中间状态，再把生成的文字送回去。",
       "start": {
         "title": "先认识项目",
-        "text": "把它放在「应用发来问题」与「GPU 运行模型」之间。模型权重决定模型怎么算，推理引擎负责把很多用户的计算安排起来。下面沿图谱固定提交里的 PyTorch 执行路径看一次普通文本生成。",
+        "text": "把它放在「应用发来问题」与「GPU 运行模型」之间。模型结构和权重决定前向计算，推理引擎安排多条请求怎样使用 GPU。下面沿图谱固定提交里的 PyTorch 执行路径看一次普通文本生成。",
         "terms": [
           [
             "Token",
@@ -323,6 +323,332 @@
             "引擎选出来一起执行的一组工作。一个请求可以跨越多轮批次才完成。"
           ]
         ]
+      },
+      "architecture": {
+        "intro": "目录图覆盖本章固定提交的全部文件夹，包含隐藏目录和构建、测试等配套目录。展开分支或搜索路径可查看目录内容，推理主线的重点目录附有职责和设计边界说明。",
+        "directories": [
+          {
+            "path": "tensorrt_llm",
+            "work": "Python 包，包含服务入口、调用 API、请求传递和 PyTorch 推理运行时。",
+            "boundary": "从这里进入应用侧能力。它把协议适配、执行编排和算子接口拆到不同子目录。",
+            "files": [
+              "__init__.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/commands",
+            "work": "命令行入口，例如启动在线服务的 trtllm-serve。",
+            "boundary": "把参数解析和启动参数组装留在命令层，HTTP 协议细节交给 serve。",
+            "files": [
+              "serve.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/serve",
+            "work": "接入在线请求，处理 OpenAI 兼容的聊天协议和流式响应。",
+            "boundary": "Serving 管 HTTP 路由、输入校验和输出协议。生成请求交给 LLM API。",
+            "files": [
+              "openai_server.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/llmapi",
+            "work": "提供 LLM 调用接口、运行配置和输入预处理。",
+            "boundary": "以文本或 Token ID 为调用输入，以 RequestOutput 为结果边界，封装执行侧的生命周期。",
+            "files": [
+              "llm.py",
+              "llm_args.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/executor",
+            "work": "封装请求对象，负责提交、Worker 交付与结果读取。",
+            "boundary": "这一层处理请求和结果跨执行边界的传递。具体哪轮运行由 PyExecutor 决定。",
+            "files": [
+              "executor.py",
+              "request.py",
+              "result.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch",
+            "work": "PyTorch 推理后端，包含模型、前向执行和硬件相关的高效实现。",
+            "boundary": "把模型计算与调度编排拆开。模型代码、算子接口和运行时各自有清晰的入口。",
+            "files": [
+              "model_config.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/models",
+            "work": "实现 Llama 等模型，以及对应的模型选择和配置适配。",
+            "boundary": "按模型家族组织结构差异。批次调度、缓存生命周期和输出交付仍由运行时负责。",
+            "files": [
+              "modeling_llama.py",
+              "modeling_auto.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/modules",
+            "work": "提供多个模型共用的线性层和前馈模块等组件。",
+            "boundary": "模型家族复用基础层，层实现再处理并行、量化和底层算子选择等细节。",
+            "files": [
+              "linear.py",
+              "gated_mlp.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/attention",
+            "work": "封装注意力层，提供注意力元数据和后端接口。",
+            "boundary": "模型层声明注意力计算，后端处理布局、缓存访问和设备实现。",
+            "files": [
+              "attention.py",
+              "backends/interface.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/pyexecutor",
+            "work": "维护活跃请求并推进每轮推理，将调度、资源准备、前向和响应串起来。",
+            "boundary": "PyExecutor 持有每轮的执行时序。批次策略、资源管理和模型运行由不同组件承担。",
+            "files": [
+              "py_executor.py",
+              "resource_manager.py",
+              "model_engine.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/pyexecutor/scheduler",
+            "work": "决定哪些请求进入本轮执行，并区分 Prefill 和 Decode 工作。",
+            "boundary": "容量准入与微批选择分开，策略可以根据资源预算和请求状态分别调整。",
+            "files": [
+              "scheduler.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/pyexecutor/kv_cache",
+            "work": "包含 PyTorch 侧 KV Cache 管理实现与适配。",
+            "boundary": "缓存块按请求和前缀管理，分配、复用和回收可以独立于模型定义演进。",
+            "files": [
+              "kv_cache_manager_v2.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/pyexecutor/engine",
+            "work": "包含模型初始化辅助逻辑与具体 Runner 的组织方式。",
+            "boundary": "ModelEngine 管生命周期。眼下这批请求如何转换成张量、执行前向和应用 CUDA Graph，由 Runner 负责。",
+            "files": [
+              "model_setup.py",
+              "runners/decoder/runner.py"
+            ]
+          },
+          {
+            "path": "tensorrt_llm/_torch/pyexecutor/sampler",
+            "work": "处理 logits 到 Token 的采样以及采样参数相关逻辑。",
+            "boundary": "把生成策略从模型前向拆出，方便对照不同采样配置和执行路径。",
+            "files": [
+              "sampler.py",
+              "sampling_resolution.py"
+            ]
+          },
+          {
+            "path": "cpp",
+            "work": "C++ 和 CUDA 代码及其构建入口。",
+            "boundary": "原生实现提供高性能计算和运行组件。Python 侧通过绑定和算子调用使用这些能力。",
+            "files": [
+              "CMakeLists.txt"
+            ]
+          },
+          {
+            "path": "cpp/tensorrt_llm",
+            "work": "原生推理实现，包括批次资源管理、GPU 内核和 Python 绑定。",
+            "boundary": "资源与批次管理、设备计算、语言绑定各有目录，便于按性能问题定位代码。",
+            "files": [
+              "batch_manager/capacityScheduler.cpp"
+            ]
+          },
+          {
+            "path": "cpp/tensorrt_llm/batch_manager",
+            "work": "实现容量调度、微批调度和 KV Cache 管理等原生逻辑。",
+            "boundary": "把细粒度资源与批次逻辑收在运行组件里，Python 执行循环通过相应接口协调调用。",
+            "files": [
+              "capacityScheduler.cpp",
+              "microBatchScheduler.cpp",
+              "kvCacheManager.cpp"
+            ]
+          },
+          {
+            "path": "cpp/tensorrt_llm/kernels",
+            "work": "提供注意力相关计算等 GPU 内核。",
+            "boundary": "在算子层优化设备计算。上层仍按模型接口和调度结果组织工作。",
+            "files": [
+              "unfusedAttentionKernels.cu"
+            ]
+          },
+          {
+            "path": "cpp/tensorrt_llm/nanobind",
+            "work": "构建和组织 Python 可调用的原生绑定。",
+            "boundary": "在绑定层维护语言之间的接口。Python API 与原生实现可以各自演进。",
+            "files": [
+              "CMakeLists.txt"
+            ]
+          },
+          {
+            "path": "examples",
+            "work": "按使用场景提供可运行示例与调用说明。",
+            "boundary": "示例复用公开接口，可以从最短的调用路径理解服务和 API 的使用方式。",
+            "files": [
+              "README.md"
+            ]
+          },
+          {
+            "path": "tests",
+            "work": "包含单元测试、集成测试和微基准等验证入口。",
+            "boundary": "各层可以分别验证正确性、端到端行为和局部性能。",
+            "files": [
+              "README.md",
+              "conftest.py"
+            ]
+          },
+          {
+            "path": "docs",
+            "work": "记录架构、功能机制和使用方法。",
+            "boundary": "文档说明组件的约定，阅读时可以按固定提交回到对应实现核对。",
+            "files": [
+              "README.md",
+              "source/torch/arch_overview.md"
+            ]
+          }
+        ],
+        "phases": [
+          {
+            "title": "服务启动",
+            "work": "LLM 组织运行进程。ModelEngine 加载检查点，按模型与运行配置设置容量，构造 Runner 并协调预热。就绪后，多条请求复用同一套模型与运行资源。",
+            "source": {
+              "path": "tensorrt_llm/_torch/pyexecutor/model_engine.py",
+              "start": 276,
+              "end": 313
+            }
+          },
+          {
+            "title": "在线推理",
+            "work": "PyExecutor 按轮次接入和调度请求，准备资源、执行前向、采样、更新请求并交付结果。未完成的请求可以在后续轮次继续。",
+            "source": {
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 7908,
+              "end": 8180
+            }
+          }
+        ],
+        "modules": [
+          {
+            "title": "Serving",
+            "work": "接收 HTTP 聊天请求，以 OpenAI 兼容协议返回完整结果或流式片段。",
+            "boundary": "路由、协议和流式封装在服务边界。Python 客户端可以通过 LLM API 使用推理系统。",
+            "source": {
+              "path": "tensorrt_llm/serve/openai_server.py",
+              "start": 1391,
+              "end": 1460
+            }
+          },
+          {
+            "title": "LLM API",
+            "work": "接收文本或 Token ID，准备输入和生成参数，提交任务后返回 RequestOutput。",
+            "boundary": "为调用者提供稳定的输入和异步结果接口，把预处理与执行线程隔开。",
+            "source": {
+              "path": "tensorrt_llm/llmapi/llm.py",
+              "start": 849,
+              "end": 985
+            }
+          },
+          {
+            "title": "Executor / Worker",
+            "work": "封装 GenerationRequest 并提交执行侧，再交付增量或最终结果。",
+            "boundary": "将请求传递、进程间通信与结果交付放在执行器边界。调用返回时，请求可能还在排队。",
+            "source": {
+              "path": "tensorrt_llm/executor/executor.py",
+              "start": 118,
+              "end": 176
+            }
+          },
+          {
+            "title": "PyExecutor",
+            "work": "维护活跃请求，协调每轮调度、资源准备、前向、采样与响应。",
+            "boundary": "请求状态跨多轮变化。把顺序、完成、取消和异常统一在循环里处理，避免各模块自行推进请求。",
+            "source": {
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 7908,
+              "end": 8180
+            }
+          },
+          {
+            "title": "Scheduler",
+            "work": "CapacityScheduler 选出资源可以容纳的候选。MicroBatchScheduler 再决定本轮实际执行的 Prefill 和 Decode 请求。",
+            "boundary": "能容纳多少请求，与这一轮应该执行哪些工作，是两种决策。可以分别调整资源准入和批次策略。",
+            "source": {
+              "path": "docs/source/torch/scheduler.md",
+              "start": 6,
+              "end": 27
+            }
+          },
+          {
+            "title": "ResourceManager / KVCacheManager",
+            "work": "为批次准备资源，推进后更新使用状态，请求结束时释放其引用。KVCacheManager 负责注意力缓存块。",
+            "boundary": "调度器决定谁可以跑。资源管理器实现缓存块的具体分配、增长和符合条件的复用。",
+            "source": {
+              "path": "tensorrt_llm/_torch/pyexecutor/resource_manager.py",
+              "start": 1304,
+              "end": 1363
+            }
+          },
+          {
+            "title": "ModelEngine / Runner",
+            "work": "ModelEngine 管理模型与 Runner 的生命周期，将计划批次转换成 ScheduledInputs。Runner 准备输入张量与注意力元数据，执行前向。",
+            "boundary": "加载、配置、预热属于引擎生命周期。如何组织张量、调用模型和使用 CUDA Graph，由具体 Runner 负责。",
+            "source": {
+              "path": "tensorrt_llm/_torch/pyexecutor/model_engine.py",
+              "start": 1229,
+              "end": 1253
+            }
+          },
+          {
+            "title": "模型定义 / 算子后端",
+            "work": "以 Llama 为例，模型层组合注意力、MLP、归一化和残差，底层模块调用选定的执行后端。",
+            "boundary": "模型结构描述计算关系，算子后端决定如何在设备上执行。两者通过张量与注意力元数据交接。",
+            "source": {
+              "path": "tensorrt_llm/_torch/models/modeling_llama.py",
+              "start": 679,
+              "end": 848
+            }
+          },
+          {
+            "title": "Sampler / 结果回传",
+            "work": "采样器根据 logits 与生成参数选择 Token，执行器更新请求，结果层解码并交付文本增量。",
+            "boundary": "计算候选分数、选择 Token 和显示文本各自演进。更换采样策略，服务协议仍由 Serving 层处理。",
+            "source": {
+              "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
+              "start": 8075,
+              "end": 8150
+            }
+          }
+        ],
+        "handoffs": [
+          [
+            "GenerationRequest",
+            "一次请求的输入 Token ID、采样参数与流式选项，由 API 交给执行侧。"
+          ],
+          [
+            "ScheduledRequests",
+            "本轮要推进的请求集合，包括不同阶段的任务，由调度器交给执行循环。"
+          ],
+          [
+            "ScheduledInputs",
+            "ModelEngine 将计划批次及本轮执行参数打包后交给 Runner，供它准备实际前向输入。"
+          ],
+          [
+            "logits → Token ID → RequestOutput",
+            "模型给分数，采样器选编号，结果对象向调用方交付可消费的输出。"
+          ]
+        ],
+        "note": "读 PyExecutor 时要留意更新顺序。采样结果先写回请求，再处理响应。部分 KV 状态也要在可能终止请求的操作前收尾，避免过早回收本轮需要的资源。"
       },
       "example": "甲想把一份长报告总结成三条，刚提交输入。乙在另一轮聊天里已经看到几个字，正等模型继续写。两条请求都进入同一个引擎，下面每一节都用这个场景。",
       "flow": [
@@ -355,9 +681,15 @@
         {
           "title": "调用返回了，为什么还没看到字？",
           "feature": "异步请求提交 · generate_async",
-          "text": "LLM API 先分词，把文字转换为 token ID，并检查输入长度和生成参数。执行器把这些数据封装为 GenerationRequest 并提交。调用方拿到 RequestOutput，可以之后读取结果。后台取到并校验新请求后，才把它纳入调度。",
+          "text": "HTTP 请求先由 Serving 层接入。对文本输入，LLM API 负责分词、准备输入和生成参数。执行器把这些数据封装为 GenerationRequest 并提交，调用方拿到可异步读取的 RequestOutput。PyExecutor 接收新请求后，才会把它纳入调度。",
           "example": "甲拿到请求句柄时，长报告还可能在等 GPU。测评时，把调用提交耗时与收到首个输出 token 的时间分开记录。",
           "sources": [
+            {
+              "label": "OpenAI 兼容的聊天接口",
+              "path": "tensorrt_llm/serve/openai_server.py",
+              "start": 1391,
+              "end": 1460
+            },
             {
               "label": "预处理输入并返回请求结果对象",
               "path": "tensorrt_llm/llmapi/llm.py",
@@ -381,7 +713,7 @@
         {
           "title": "刚来的长报告和已经在写的回答，算的是一样的活吗？",
           "feature": "Prefill 与 Decode · 请求阶段",
-          "text": "Prefill 是处理已有输入，建立后续生成所需的上下文状态。长输入启用分块后，可以分几轮处理。Decode 是用已经建立的状态继续预测后面的 token。一次普通生成请求通常先经过 Prefill，后续再反复 Decode，直到达到停止条件。",
+          "text": "Prefill 处理已有输入，建立后续生成依赖的 KV Cache。开启分块后，较长输入可以跨几轮处理。普通自回归生成在输入处理就绪时可以选出首个 Token，后续 Decode 利用已有缓存继续预测，直至满足停止条件。",
           "example": "甲目前的工作是读报告，乙可以用已有上下文继续写。看源码时，先认出 context_requests 和 generation_requests，后面的调度逻辑就有了具体对象。",
           "sources": [
             {
@@ -421,7 +753,7 @@
         {
           "title": "模型每写一个 token，为什么不用重读一遍前文？",
           "feature": "KV Cache · 中间状态管理",
-          "text": "注意力要参考前面的 token。模型把这些 token 已经算好的 Key 和 Value 存在 KV Cache 里，后续生成可以读取缓存。缓存占显存，输入和输出变长时，调度器要继续考虑能否为请求准备所需空间。",
+          "text": "注意力会用到前面 Token 的 Key 和 Value。KVCacheManager 把这些中间结果存进缓存块，让后续生成复用。资源管理器在模型前向前准备资源、执行后更新占用，并在请求结束时释放该请求持有的资源。启用复用时，符合条件的缓存块还可以服务后续匹配前缀。",
           "example": "乙每往后写一步，都能继续用自己前文的状态。甲的长报告也需要建立这些状态，所以两条请求会一起占用缓存资源。代码里先找准备本轮资源的位置，再进入 KVCacheManager。",
           "sources": [
             {
@@ -435,15 +767,33 @@
               "path": "tensorrt_llm/_torch/pyexecutor/resource_manager.py",
               "start": 1304,
               "end": 1329
+            },
+            {
+              "label": "资源准备、更新、释放与缓存容量接口",
+              "path": "docs/source/torch/kv_cache_manager.md",
+              "start": 10,
+              "end": 37
             }
           ]
         },
         {
           "title": "模型只算出分数，用户看到的字从哪来？",
           "feature": "Forward、Sampling 与流式响应",
-          "text": "GPU 执行一次模型前向，得到候选 token 的分数（logits）。采样器按参数选出 token，执行器更新请求状态并处理响应。输出 token 还要由分词器解码成文本，流式调用方才能逐步看到内容。",
+          "text": "ModelEngine 把本轮请求封装成 ScheduledInputs 并交给 Runner。Runner 整理张量和注意力元数据，执行前向。需要出字时，采样器从 logits 选择 Token，PyExecutor 写回请求并处理响应。输出编号经分词器解码后，流式调用方就能看到文本增量。",
           "example": "乙看到的几个字，来自已经返回的输出片段。一个 token 可能只是词的一部分。排查生成节奏时，分别观察引擎处理的 token 和客户端收到的片段。",
           "sources": [
+            {
+              "label": "ModelEngine 接收计划批次并组织 Runner 输入",
+              "path": "tensorrt_llm/_torch/pyexecutor/model_engine.py",
+              "start": 1229,
+              "end": 1253
+            },
+            {
+              "label": "DecoderRunner 持有执行缓冲区、图与元数据",
+              "path": "tensorrt_llm/_torch/pyexecutor/engine/runners/decoder/runner.py",
+              "start": 175,
+              "end": 220
+            },
             {
               "label": "模型前向后调用采样器",
               "path": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
@@ -461,13 +811,19 @@
               "path": "tensorrt_llm/llmapi/llm.py",
               "start": 107,
               "end": 123
+            },
+            {
+              "label": "结果对象提供文本和 Token ID 增量",
+              "path": "tensorrt_llm/executor/result.py",
+              "start": 174,
+              "end": 185
             }
           ]
         },
         {
           "title": "第一字慢和写到一半变慢，分别从哪里查？",
           "feature": "延迟诊断 · TTFT、ITL、显存压力",
-          "text": "TTFT 是从客户端发出请求到收到首个输出 token 的时间，里面可能有排队、输入处理和传输。ITL 是相邻输出 token 到达的间隔，可用来观察后续生成的节奏。请求遇到资源压力时，执行器还可能进入暂停或重新计算等分支，具体由运行模式和请求状态决定。",
+          "text": "TTFT 是从客户端发出请求到收到首个输出 Token 的时间，可能涵盖排队、输入处理、Prefill 和传输。ITL 是相邻输出 Token 到达的间隔，可用来定位后续调度、Decode、KV 压力与响应交付。流式片段可能包含多个 Token，测量时要统一计时位置和口径。资源紧张时也可能发生暂停或重新计算，具体取决于运行模式和请求状态。",
           "example": "在同一负载里分别追踪甲的 TTFT、乙的 ITL 和同一时间段的批次及资源事件。哪段指标先变化，就优先去核对哪段路径。单看平均吞吐很难定位用户在哪里卡住。",
           "sources": [
             {
@@ -839,6 +1195,463 @@
           ]
         ],
         "note": "如果两条请求能命中同一段仍在缓存中的前缀，系统可复用这段计算。分叉后的文字各自处理。"
+      }
+    },
+    "pytorch": {
+      "question": "从零理解 PyTorch：一行 layer(x) 如何走到设备算子？",
+      "answer": "沿一个线性层看清模型、张量、算子分发和 CPU／CUDA 实现如何衔接，再看可选的图编译路径。",
+      "start": {
+        "title": "先认识项目",
+        "text": "本章固定到 PyTorch 2.15.0。用一个带偏置的二维 nn.Linear 观察 eager 前向。部署框架可以调用这类前向计算，并在外层管理请求队列、批次和生成状态。",
+        "terms": [
+          [
+            "Tensor",
+            "带形状、数据类型和设备等信息的数据对象。"
+          ],
+          [
+            "算子",
+            "由运行时注册的一项运算，例如 linear 或 addmm。"
+          ],
+          [
+            "后端实现",
+            "算子在特定设备或执行上下文中调用的实现。"
+          ]
+        ]
+      },
+      "architecture": {
+        "intro": "从 PyTorch 2.15.0 仓库根目录展开。图中收录全部仓库目录及对应的 Git 子模块入口。关键目录附有职责、设计边界和代表源码。",
+        "directories": [
+          {
+            "path": "torch",
+            "work": "Python 公开 API、模型模块和运行工具。",
+            "boundary": "面向用户的接口留在 Python 包中，并通过绑定与原生运行时衔接。",
+            "files": [
+              "__init__.py"
+            ]
+          },
+          {
+            "path": "torch/nn",
+            "work": "模型模块、参数与函数式神经网络接口。",
+            "boundary": "模块管理参数和模式，具体运算交给函数式 API 与底层算子。",
+            "files": [
+              "modules/linear.py",
+              "functional.py"
+            ]
+          },
+          {
+            "path": "torch/csrc",
+            "work": "Python 扩展和与 C++ 运行时衔接的实现。",
+            "boundary": "在绑定层处理语言、类型和调用边界。",
+            "files": [
+              "Module.cpp"
+            ]
+          },
+          {
+            "path": "torch/autograd",
+            "work": "用户侧自动微分 API 与梯度模式控制。",
+            "boundary": "梯度记录由执行上下文管理，模型层可以继续复用相同前向实现。",
+            "files": [
+              "grad_mode.py"
+            ]
+          },
+          {
+            "path": "torch/_dynamo",
+            "work": "捕获 Python 程序中的可编译计算片段。",
+            "boundary": "把 Python 控制流和 guard 处理与编译后端分开。",
+            "files": [
+              "eval_frame.py"
+            ]
+          },
+          {
+            "path": "torch/_inductor",
+            "work": "TorchInductor 图编译后端。",
+            "boundary": "接收 FX 图与示例输入，针对运行目标生成和优化执行代码。",
+            "files": [
+              "__init__.py",
+              "compile_fx.py"
+            ]
+          },
+          {
+            "path": "torch/fx",
+            "work": "为图变换提供节点、图和 GraphModule 表示。",
+            "boundary": "通过通用图结构衔接捕获、分析与后端编译。",
+            "files": [
+              "graph.py",
+              "graph_module.py"
+            ]
+          },
+          {
+            "path": "aten",
+            "work": "ATen 张量运算库与算子注册。",
+            "boundary": "算子契约、分发和具体设备实现可独立维护。",
+            "files": [
+              "src/ATen/native/native_functions.yaml"
+            ]
+          },
+          {
+            "path": "aten/src",
+            "work": "ATen 源码及构建组织。",
+            "boundary": "继续进入 ATen 子目录，可分别查看原生实现与分发等核心机制。",
+            "files": [
+              "ATen/native/Linear.cpp"
+            ]
+          },
+          {
+            "path": "aten/src/ATen",
+            "work": "ATen 的张量接口、核心分发和原生算子。",
+            "boundary": "共用算子前端通过注册的实现支撑不同设备与执行层。",
+            "files": [
+              "native/Linear.cpp"
+            ]
+          },
+          {
+            "path": "aten/src/ATen/core",
+            "work": "算子与张量核心接口。",
+            "boundary": "分发逻辑对上承接调用，对下选择已注册实现。",
+            "files": [
+              "dispatch/Dispatcher.h"
+            ]
+          },
+          {
+            "path": "aten/src/ATen/core/dispatch",
+            "work": "管理算子分发、注册与查找。",
+            "boundary": "按 DispatchKeySet 选择执行层和设备实现，调用者使用稳定算子接口。",
+            "files": [
+              "Dispatcher.h"
+            ]
+          },
+          {
+            "path": "aten/src/ATen/native",
+            "work": "原生算子与复合运算实现。",
+            "boundary": "在这里组织 Linear 这样的算子组合，并将部分运算交给设备专用实现。",
+            "files": [
+              "Linear.cpp",
+              "LinearAlgebra.cpp",
+              "native_functions.yaml"
+            ]
+          },
+          {
+            "path": "aten/src/ATen/native/cuda",
+            "work": "CUDA 原生算子实现，包含矩阵计算等路径。",
+            "boundary": "把 GPU 库调用与设备计算细节放在后端层。",
+            "files": [
+              "Blas.cpp"
+            ]
+          },
+          {
+            "path": "c10",
+            "work": "运行时基础类型、设备表示和分发相关设施。",
+            "boundary": "为 ATen 及其他组件提供共享的基础抽象。",
+            "files": [
+              "core/TensorImpl.h",
+              "core/DispatchKey.h"
+            ]
+          },
+          {
+            "path": "c10/core",
+            "work": "张量内部元数据、设备、存储和分发键定义。",
+            "boundary": "张量视图与底层存储通过共用结构衔接。",
+            "files": [
+              "TensorImpl.h",
+              "DispatchKey.h"
+            ]
+          },
+          {
+            "path": "torchgen",
+            "work": "依据算子定义生成包装、注册与相关代码。",
+            "boundary": "集中维护接口定义和生成规则，便于同步多个调用层与后端。",
+            "files": [
+              "gen.py"
+            ]
+          },
+          {
+            "path": "test",
+            "work": "功能、设备和编译行为的回归测试。",
+            "boundary": "同一算子在多个输入、设备和执行模式下可分别验证。",
+            "files": [
+              "test_torch.py",
+              "test_nn.py"
+            ]
+          },
+          {
+            "path": "benchmarks",
+            "work": "用于比较算子与模型执行的基准。",
+            "boundary": "以稳定的输入和测量口径复现性能变化。",
+            "files": [
+              "README.md"
+            ]
+          },
+          {
+            "path": "third_party",
+            "work": "第三方依赖与部分 Git 子模块入口。",
+            "boundary": "子模块固定在各自的提交，适合追踪依赖版本。",
+            "files": [
+              "README.md"
+            ]
+          },
+          {
+            "path": "docs",
+            "work": "官方文档的源码与组织入口。",
+            "boundary": "结合公开接口和固定源码核对使用方式。",
+            "files": [
+              "source/conf.py"
+            ]
+          }
+        ],
+        "phases": [
+          {
+            "title": "模型准备",
+            "work": "构建 nn.Module，组织参数和权重，并选择目标设备。eval() 设置模块行为，inference_mode 管理前向上下文。",
+            "source": {
+              "path": "torch/nn/modules/module.py",
+              "start": 2898,
+              "end": 2936
+            }
+          },
+          {
+            "title": "运行前向",
+            "work": "调用 layer(x) 进入 Linear.forward。常见二维有偏置时，linear 组合出 addmm，再由 Dispatcher 路由到设备实现。",
+            "source": {
+              "path": "aten/src/ATen/native/Linear.cpp",
+              "start": 88,
+              "end": 138
+            }
+          }
+        ],
+        "modules": [
+          {
+            "title": "nn.Module",
+            "work": "统一模型参数、模块调用和前向入口。",
+            "boundary": "模块负责模型结构与状态，函数式 API 承接具体运算。",
+            "source": {
+              "path": "torch/nn/modules/module.py",
+              "start": 1783,
+              "end": 1798
+            }
+          },
+          {
+            "title": "Tensor／c10",
+            "work": "记录张量视图的大小、步幅、类型、设备和底层存储。",
+            "boundary": "用共用张量描述连接 Python API、算子与各设备实现。",
+            "source": {
+              "path": "c10/core/TensorImpl.h",
+              "start": 464,
+              "end": 486
+            }
+          },
+          {
+            "title": "ATen",
+            "work": "定义算子接口并组织原生计算。",
+            "boundary": "复合算子可借用基础算子，让设备相关实现由分发层选择。",
+            "source": {
+              "path": "aten/src/ATen/native/Linear.cpp",
+              "start": 88,
+              "end": 138
+            }
+          },
+          {
+            "title": "Dispatcher",
+            "work": "根据调用计算分发键集合，查找注册内核。",
+            "boundary": "保持统一的算子调用边界，同时支持多种设备和执行模式。",
+            "source": {
+              "path": "aten/src/ATen/core/dispatch/Dispatcher.h",
+              "start": 784,
+              "end": 807
+            }
+          },
+          {
+            "title": "CPU／CUDA 后端",
+            "work": "实现各设备上的计算，例如 addmm 的 BLAS 矩阵计算。",
+            "boundary": "后端各自适配设备和高性能库，遵循同一上层算子契约。",
+            "source": {
+              "path": "aten/src/ATen/native/cuda/Blas.cpp",
+              "start": 786,
+              "end": 839
+            }
+          },
+          {
+            "title": "Dynamo／Inductor",
+            "work": "捕获可编译图，交给后端执行优化和代码生成。",
+            "boundary": "捕获与生成各自演进，torch.compile 可选择不同后端。",
+            "source": {
+              "path": "torch/_inductor/__init__.py",
+              "start": 42,
+              "end": 61
+            }
+          }
+        ],
+        "handoffs": [
+          [
+            "Module → F.linear",
+            "传递 input、weight 与 bias。"
+          ],
+          [
+            "ATen → Dispatcher",
+            "以算子句柄、调用参数和分发键选择注册实现。"
+          ],
+          [
+            "Dynamo → 编译后端",
+            "传递捕获到的图与示例输入。"
+          ]
+        ],
+        "note": "读源码时先确认是在逐算子执行还是在编译图中。比较性能时分别记录首次编译与预热后的耗时，并保持设备、精度和输入形状一致。"
+      },
+      "example": "在 CPU 上创建 nn.Linear(4, 3) 并输入两个 4 维样本。形状为 [2, 4] 的输入乘以转置权重，再广播加上偏置，得到 [2, 3]。沿着这次前向看各层分别做了什么。",
+      "flow": [
+        [
+          "调用模块",
+          "layer(x) 怎样找到 forward"
+        ],
+        [
+          "找到算子",
+          "F.linear 如何组合成 addmm"
+        ],
+        [
+          "选择设备实现",
+          "同一算子怎样走 CPU 或 GPU"
+        ],
+        [
+          "切换执行模式",
+          "关闭梯度记录和图编译各改哪一层"
+        ]
+      ],
+      "sections": [
+        {
+          "title": "layer(x) 如何找到 forward？",
+          "feature": "Python API · 模块与张量",
+          "text": "nn.Module 提供调用入口和钩子机制。Linear 把权重和偏置保存为参数，forward 把它们与输入交给 F.linear。张量中的形状、类型和设备为后续执行提供信息。",
+          "example": "输入是 [2, 4]，weight 是 [3, 4]，bias 是 [3]。Linear 的输出是 [2, 3]。",
+          "sources": [
+            {
+              "label": "模块调用进入 forward",
+              "path": "torch/nn/modules/module.py",
+              "start": 1783,
+              "end": 1798
+            },
+            {
+              "label": "Linear.forward 调用 F.linear",
+              "path": "torch/nn/modules/linear.py",
+              "start": 127,
+              "end": 134
+            }
+          ]
+        },
+        {
+          "title": "F.linear 怎样走到矩阵乘法？",
+          "feature": "ATen · 复合算子",
+          "text": "F.linear 通过绑定进入线性算子。常见二维输入且有偏置时，原生实现调用 addmm，将矩阵乘法和偏置加法组织成一次算子调用。其他输入布局可能走不同分支。",
+          "example": "这个例子对应 bias + input × weight 的转置。改变输入维度或偏置选项，可以对照源码里选择不同路径的条件。",
+          "sources": [
+            {
+              "label": "Python 函数式接口的绑定入口",
+              "path": "torch/nn/functional.py",
+              "start": 2382,
+              "end": 2403
+            },
+            {
+              "label": "原生 linear 选择 addmm 或 matmul",
+              "path": "aten/src/ATen/native/Linear.cpp",
+              "start": 88,
+              "end": 138
+            }
+          ]
+        },
+        {
+          "title": "同一个 addmm 怎样选择 CPU 或 CUDA？",
+          "feature": "Dispatcher · 设备后端",
+          "text": "Dispatcher 根据参数和执行上下文得到 DispatchKeySet，再查找内核。CPU 和 CUDA 的实现分别处理各自的计算布局与底层库调用。",
+          "example": "将层和输入一起移动到同一设备后，调用表达式保持一致。查看性能分析记录时，可以对照算子名、内核路径与输出设备。",
+          "sources": [
+            {
+              "label": "从分发键查找内核",
+              "path": "aten/src/ATen/core/dispatch/Dispatcher.h",
+              "start": 784,
+              "end": 807
+            },
+            {
+              "label": "CPU BLAS 路径",
+              "path": "aten/src/ATen/native/LinearAlgebra.cpp",
+              "start": 1509,
+              "end": 1541
+            },
+            {
+              "label": "CUDA BLAS 路径",
+              "path": "aten/src/ATen/native/cuda/Blas.cpp",
+              "start": 786,
+              "end": 839
+            }
+          ]
+        },
+        {
+          "title": "推理模式和图编译分别影响什么？",
+          "feature": "运行模式 · inference_mode 与 torch.compile",
+          "text": "eval() 切换特定模块的训练行为。inference_mode() 控制前向时的梯度相关开销。torch.compile 则可通过 Dynamo 捕获图，由选定的后端优化生成执行代码。",
+          "example": "先用同一模型记录 eager 前向，再比较启用编译后的输出与耗时。编译的首次调用和预热后的稳定运行需要分开观察。",
+          "sources": [
+            {
+              "label": "inference_mode 的语义与 eval 配合",
+              "path": "torch/autograd/grad_mode.py",
+              "start": 213,
+              "end": 247
+            },
+            {
+              "label": "torch.compile 的 API 与用途",
+              "path": "torch/__init__.py",
+              "start": 3100,
+              "end": 3132
+            },
+            {
+              "label": "Inductor 后端编译入口",
+              "path": "torch/_inductor/__init__.py",
+              "start": 42,
+              "end": 61
+            }
+          ]
+        }
+      ],
+      "visual": {
+        "after": 3,
+        "type": "table",
+        "title": "同一个线性层的执行边界",
+        "columns": [
+          "层级",
+          "传入什么",
+          "这一层的职责"
+        ],
+        "rows": [
+          [
+            "nn.Linear",
+            "输入和模块参数",
+            "组织线性层的前向"
+          ],
+          [
+            "ATen linear",
+            "张量与偏置",
+            "选择 addmm 等计算组合"
+          ],
+          [
+            "Dispatcher",
+            "算子与分发键",
+            "查找已注册的实现"
+          ],
+          [
+            "CPU／CUDA",
+            "张量与计算布局",
+            "执行矩阵乘法和偏置计算"
+          ]
+        ]
+      },
+      "lab": {
+        "goal": "用 CPU 上的一个线性层核对输出形状，并观察模型状态与梯度模式。",
+        "steps": [
+          "创建 layer = torch.nn.Linear(4, 3) 和 x = torch.randn(2, 4)，执行 layer(x)，核对输出形状为 [2, 3]。",
+          "调用 layer.eval()，再在 torch.inference_mode() 下重复前向。对比两次结果、layer.training 和输出的 requires_grad。"
+        ],
+        "observe": "输入和参数固定时，该线性层输出应数值一致。模块训练状态和梯度记录属于不同配置。",
+        "check": [
+          "eval() 会改变参数或输入形状吗？",
+          "它切换模块的训练标志。这个线性层仍使用原来的参数和输入计算 [2, 3] 的输出。"
+        ]
       }
     }
   },

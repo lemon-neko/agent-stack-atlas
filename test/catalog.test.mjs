@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { getVisibleProjects, projectGroups, validateAtlas } from "../src/catalog.mjs";
+import { projectArchitectureNodes } from "../src/explorer.mjs";
 import { renderPage } from "../scripts/render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 const atlas = JSON.parse(await read("data/atlas.json"));
 atlas.research = JSON.parse(await read("data/research.json"));
+atlas.research.directoryTrees = JSON.parse(await read("data/source-trees.json"));
 const { projects } = atlas;
 
 test("catalog has unique records and traceable sources", () => {
@@ -49,7 +51,7 @@ test("each project belongs to exactly one subgroup within its category", () => {
 
 test("research covers the selected projects and the comparison stays in inference", () => {
   const { chapters, comparison } = atlas.research;
-  assert.deepEqual(Object.keys(chapters).sort(), ["deepeval", "deepseek-harness", "sglang", "tensorrt-llm", "vllm"]);
+  assert.deepEqual(Object.keys(chapters).sort(), ["deepeval", "deepseek-harness", "pytorch", "sglang", "tensorrt-llm", "vllm"]);
   assert.deepEqual(comparison.projects, ["tensorrt-llm", "vllm", "sglang"]);
   const valid = structuredClone(atlas);
   valid.research.chapters.deepeval.sections[0].sources[0].start = 0;
@@ -89,4 +91,43 @@ test("TensorRT-LLM has a six-step learning path with linked visual examples", ()
   const incomplete = structuredClone(atlas);
   incomplete.research.chapters["tensorrt-llm"].sections[0].feature = "";
   assert.throws(() => validateAtlas(incomplete), /Incomplete beginner learning path: tensorrt-llm/u);
+  assert.deepEqual(chapter.architecture.phases.map(({ title }) => title), ["服务启动", "在线推理"]);
+  assert.equal(chapter.architecture.modules.length, 9);
+  const invalidSource = structuredClone(atlas);
+  invalidSource.research.chapters["tensorrt-llm"].architecture.modules[0].source.path = "../openai_server.py";
+  assert.throws(() => validateAtlas(invalidSource), /Invalid research architecture: tensorrt-llm/u);
+  const invalidDirectory = structuredClone(atlas);
+  const tree = invalidDirectory.research.chapters["tensorrt-llm"].architecture.directories;
+  assert.ok(tree.some(({ path }) => path === "tensorrt_llm/_torch/pyexecutor/scheduler"));
+  tree.find(({ path }) => path === "tensorrt_llm/_torch/pyexecutor/scheduler").path = "tensorrt_llm/unknown/scheduler";
+  assert.throws(() => validateAtlas(invalidDirectory), /Invalid research architecture: tensorrt-llm/u);
+});
+
+test("TensorRT-LLM includes the complete pinned directory tree with hidden paths", () => {
+  const snapshot = atlas.research.directoryTrees["tensorrt-llm"];
+  assert.equal(snapshot.revision, projects.find(({ id }) => id === "tensorrt-llm").architecture.sha);
+  const paths = new Set(snapshot.directories.map(([path]) => path));
+  assert.equal(paths.size, 2050);
+  assert.equal([...paths].filter((path) => !path.includes("/")).length, 20);
+  for (const path of [".github/workflows", "3rdparty", "tensorrt_llm/_torch/pyexecutor/scheduler", "triton_backend"]) {
+    assert.ok(paths.has(path), path);
+  }
+  const invalid = structuredClone(atlas);
+  invalid.research.directoryTrees["tensorrt-llm"].directories = snapshot.directories.filter(([path]) => path !== ".github");
+  assert.throws(() => validateAtlas(invalid), /Invalid repository directory tree: tensorrt-llm/u);
+});
+
+test("PyTorch maps to runtime components and keeps submodules pinned independently", () => {
+  const [project] = getVisibleProjects(projects, "inference", "pytorch torchinductor");
+  assert.equal(project.id, "pytorch");
+  assert.deepEqual(projectArchitectureNodes(project), ["runner", "device"]);
+  const snapshot = atlas.research.directoryTrees.pytorch;
+  assert.equal(snapshot.revision, project.architecture.sha);
+  assert.equal(snapshot.directories.length, 1400);
+  assert.equal(snapshot.submodules.length, 36);
+  assert.ok(snapshot.submodules.some(([path, repository, revision]) => path === "third_party/XNNPACK" &&
+    repository === "https://github.com/google/XNNPACK" && revision === "51a0103656eff6fc9bfd39a4597923c4b542c883"));
+  const invalid = structuredClone(atlas);
+  invalid.research.directoryTrees.pytorch.submodules[0][2] = "main";
+  assert.throws(() => validateAtlas(invalid), /Invalid repository directory tree: pytorch/u);
 });
