@@ -1,10 +1,25 @@
-# Agent Stack Atlas
+<h1 align="center">
+  <a href="https://lemon-neko.github.io/agent-stack-atlas/">
+    <img src="docs/assets/readme-wordmark.svg" width="640" alt="Agent Stack Atlas">
+  </a>
+</h1>
 
-[![CI](https://github.com/lemon-neko/agent-stack-atlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lemon-neko/agent-stack-atlas/actions/workflows/ci.yml)
+<p align="center"><strong>从一次 Agent 请求出发，读懂 AI 系统的架构、执行与源码。</strong></p>
 
-面向 AI 工程开发者的交互式架构图谱。从一次 Agent 请求出发，理解应用如何组织上下文和工具调用、推理引擎如何生成 Token，以及评测如何验证执行结果。
+<p align="center">
+  <a href="https://lemon-neko.github.io/agent-stack-atlas/"><img src="https://img.shields.io/badge/demo-open-477B72?style=flat-square" alt="打开在线图谱"></a>
+  <a href="https://github.com/lemon-neko/agent-stack-atlas/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lemon-neko/agent-stack-atlas/ci.yml?branch=main&amp;style=flat-square&amp;label=build" alt="CI 构建状态"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/lemon-neko/agent-stack-atlas?style=flat-square&amp;color=516A7D" alt="MIT 许可证"></a>
+</p>
 
-[在线体验](https://lemon-neko.github.io/agent-stack-atlas/) · [项目目录](https://lemon-neko.github.io/agent-stack-atlas/#catalog) · [贡献指南](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://lemon-neko.github.io/agent-stack-atlas/#stack-map">交互架构</a> ·
+  <a href="https://lemon-neko.github.io/agent-stack-atlas/#catalog">项目目录</a> ·
+  <a href="#源码细研">源码细研</a> ·
+  <a href="CONTRIBUTING.md">贡献指南</a>
+</p>
+
+Agent Stack Atlas 是一份可交互的 AI 工程图谱。沿同一条执行链路观察 Harness 如何组织上下文与工具调用、推理引擎如何生成 Token，以及评测如何验证执行结果。
 
 ## 从哪里开始
 

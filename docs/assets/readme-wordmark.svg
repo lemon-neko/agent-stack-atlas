@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 130" role="img" aria-labelledby="title">
+  <title id="title">Agent Stack Atlas</title>
+  <defs>
+    <path id="a" fill-rule="evenodd" d="M1 0h3v1h1v6H4V4H1v3H0V1h1z M1 1v2h3V1z"/>
+    <path id="c" d="M1 0h4v1H1v5h4v1H1V6H0V1h1z"/>
+    <path id="e" d="M0 0h5v1H1v2h3v1H1v2h4v1H0z"/>
+    <path id="g" d="M1 0h4v1H1v5h3V4H2V3h3v3H4v1H1V6H0V1h1z"/>
+    <path id="k" d="M0 0h1v3h1V2h1V1h1V0h1v2H4v1H3v1h1v1h1v2H4V6H3V5H2V4H1v3H0z"/>
+    <path id="l" d="M0 0h1v6h4v1H0z"/>
+    <path id="n" d="M0 0h1v1h1v1h1v2h1V0h1v7H4V6H3V5H2V3H1v4H0z"/>
+    <path id="s" d="M1 0h4v1H1v2h3v1h1v2H4v1H0V6h4V4H1V3H0V1h1z"/>
+    <path id="t" d="M0 0h5v1H3v6H2V1H0z"/>
+  </defs>
+  <rect x="1" y="1" width="718" height="128" rx="13" fill="#f4f7f2" stroke="#dae3d8"/>
+  <rect x="35" y="39" width="52" height="52" rx="8" fill="#293542"/>
+  <path fill="#cde2bb" d="M48 54l5-1v25l-5 1zm11-2 5-1v25l-5 1zm11-2 5-1v25l-5 1z"/>
+  <g transform="translate(112 44) scale(6)" fill="#51606a">
+    <use href="#a"/>
+    <use href="#g" x="6"/>
+    <use href="#e" x="12"/>
+    <use href="#n" x="18"/>
+    <use href="#t" x="24"/>
+    <use href="#s" x="34"/>
+    <use href="#t" x="40"/>
+    <use href="#a" x="46"/>
+    <use href="#c" x="52"/>
+    <use href="#k" x="58"/>
+    <g fill="#182632">
+      <use href="#a" x="68"/>
+      <use href="#t" x="74"/>
+      <use href="#l" x="80"/>
+      <use href="#a" x="86"/>
+      <use href="#s" x="92"/>
+    </g>
+  </g>
+</svg>
