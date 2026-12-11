@@ -1,9 +1,12 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { validateAtlas } from "../src/catalog.mjs";
+import { validateSourceLab } from "../src/source-lab.mjs";
 import { renderPage } from "./render.mjs";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-const [template, style, explorerStyle, preparationStyle, catalogSource, explorerSource, simulationSource, technicalContent, preparationSource, graphUI, mechanismsUI, preparationUI, explorerUI, client, data, research, sourceTrees] = await Promise.all([
+const [template, style, explorerStyle, preparationStyle, catalogSource, explorerSource, simulationSource, technicalContent,
+  preparationSource, graphUI, mechanismsUI, preparationUI, explorerUI, client, data, research, sourceTrees,
+  labData, labLogic, labUI, labStyle] = await Promise.all([
   read("src/index.html"),
   read("src/styles.css"),
   read("src/explorer.css"),
@@ -21,15 +24,22 @@ const [template, style, explorerStyle, preparationStyle, catalogSource, explorer
   read("data/atlas.json"),
   read("data/research.json"),
   read("data/source-trees.json"),
+  read("data/pytorch-source-lab.json"),
+  read("src/source-lab.mjs"),
+  read("src/atlas-source-lab.js"),
+  read("src/atlas-source-lab.css"),
 ]);
 
 const atlas = JSON.parse(data);
 atlas.research = JSON.parse(research);
 atlas.research.directoryTrees = JSON.parse(sourceTrees);
+atlas.sourceLab = JSON.parse(labData);
 validateAtlas(atlas);
-const shared = [catalogSource, explorerSource, technicalContent, preparationSource, simulationSource].map((source) =>
+validateSourceLab(atlas.sourceLab, atlas.projects.find(({ id }) => id === atlas.sourceLab.projectId));
+const shared = [catalogSource, explorerSource, technicalContent, preparationSource, simulationSource, labLogic].map((source) =>
   source.replace(/^import .*;\n/gmu, "").replace(/^export (?=(function|const) )/gmu, "")).join("\n");
-const fragment = renderPage(template, [style, explorerStyle, preparationStyle].join("\n"), shared, [graphUI, mechanismsUI, preparationUI, explorerUI, client].join("\n"), atlas);
+const fragment = renderPage(template, [style, explorerStyle, preparationStyle, labStyle].join("\n"), shared,
+  [graphUI, mechanismsUI, preparationUI, explorerUI, labUI, client].join("\n"), atlas);
 const html = `<!doctype html>
 <html lang="zh-CN">
 <head>

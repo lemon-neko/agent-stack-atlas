@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://lemon-neko.github.io/agent-stack-atlas/#stack-map">交互架构</a> ·
   <a href="https://lemon-neko.github.io/agent-stack-atlas/#catalog">项目目录</a> ·
+  <a href="https://lemon-neko.github.io/agent-stack-atlas/#study/pytorch/source-lab">PyTorch Source Lab</a> ·
   <a href="#源码细研">源码细研</a> ·
   <a href="CONTRIBUTING.md">贡献指南</a>
 </p>
@@ -31,6 +32,8 @@ Agent Stack Atlas 是一份可交互的 AI 工程图谱。沿同一条执行链�
 耗时、显存与评测结果用于教学模拟。权重和 KV Cache 以简化公式估算，Tokenizer 实验采用可复现的 UTF-8 字节编码示例。计算口径见[估算与边界](docs/architecture.md#估算与边界)和[模型准备说明](docs/architecture.md#技术内容-phase-01)。
 
 ## 源码细研
+
+推荐从 [PyTorch Source Lab](https://lemon-neko.github.io/agent-stack-atlas/#study/pytorch/source-lab) 开始。沿 Tensor 内存布局、对象生命周期和 CUDA 缓存分配三章逐步学习，每章提供可操作的模型、固定提交的源码与最小复现实验。GPU 异步执行提供共读问题和源码入口。
 
 每章从一个具体问题切入，配有调用流程、源码链接和动手练习。TensorRT-LLM 与 PyTorch 另外提供从仓库根目录展开的可搜索目录树。
 
@@ -62,6 +65,7 @@ npm run build
 | --- | --- |
 | [data/atlas.json](data/atlas.json) | 项目目录、分类参考架构、源码节点与工程取舍 |
 | [data/research.json](data/research.json) | 源码细研章节、练习与推理引擎对照 |
+| [data/pytorch-source-lab.json](data/pytorch-source-lab.json) | PyTorch 学习路线、源码证据和实验 |
 | [data/source-trees.json](data/source-trees.json) | 固定提交的目录及 Git 子模块快照 |
 | [src/](src/) | 页面交互、拓扑、执行模拟和技术实验 |
 | [scripts/](scripts/) · [test/](test/) | 数据校验、静态构建与回归测试 |

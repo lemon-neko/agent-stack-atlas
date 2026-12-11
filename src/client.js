@@ -4,7 +4,7 @@
   const byId = (id) => document.getElementById(id);
   const atlas = JSON.parse(byId("atlas-data").textContent);
   validateAtlas(atlas);
-  const { modules, projects, patterns, research } = atlas;
+  const { modules, projects, patterns, research, sourceLab } = atlas;
   const referenceDate = projects.map((project) => project.verified).sort().at(-1);
   byId("reference-date").textContent = "源码核对日期 " + referenceDate;
   const modulesByKey = new Map(modules.map((module) => [module.key, module]));
@@ -388,6 +388,11 @@
     separator.setAttribute("aria-hidden", "true");
     breadcrumb.append(link("项目目录", "#catalog"), separator, node("span", categoryLabels[project.module], "study-category"));
     header.append(breadcrumb, title, node("p", chapter.question, "study-question"), node("p", chapter.answer, "study-answer"));
+    if (project.id === sourceLab?.projectId) {
+      const actions = node("div", undefined, "source-lab-actions");
+      actions.append(link("PyTorch Source Lab 学习路线 →", sourceLabPath));
+      header.append(actions);
+    }
 
     const nav = node("nav", undefined, "study-toc");
     nav.setAttribute("aria-label", "本章目录");
@@ -491,7 +496,7 @@
   }
 
   function renderStudyLocation() {
-    const [, id, section] = location.hash.match(/^#study\/([a-z0-9-]+)(?:\/(start|architecture|step-\d+|lab))?$/u) ?? [];
+    const { projectId: id, section, lab: labView, chapter: labChapter } = parseStudyRoute(location.hash, sourceLab) ?? {};
     const project = projectsById.get(id);
     const chapter = chapters[id];
     if (project && chapter) {
@@ -500,18 +505,23 @@
         search.value = "";
         chooseModule(project.module);
       }
-      if (activeChapter !== id) {
+      const readerKey = labView ? sourceLabPath + (labChapter ? "/" + labChapter.id : "") : id;
+      if (activeChapter !== readerKey) {
         reader.dataset.module = project.module;
-        buildChapter(project, chapter);
+        reader.toggleAttribute("data-source-lab", Boolean(labView));
+        if (labView) buildSourceLab(reader, sourceLab, project, labChapter);
+        else buildChapter(project, chapter);
       }
-      activeChapter = id;
+      activeChapter = readerKey;
       explorer.pause();
       home.hidden = true;
       reader.hidden = false;
       const firstSection = chapter.architecture ? "architecture" : chapter.start ? "start" : "step-1";
-      byId("skip-link").href = `#study/${id}/${firstSection}`;
+      const labFirst = labChapter?.sections?.[0].id ?? (labChapter ? "questions" : "route");
+      byId("skip-link").href = labView ? readerKey + "/" + labFirst : "#study/" + id + "/" + firstSection;
       byId("skip-link").textContent = "跳到章节正文";
-      document.title = project.name + " · Agent Stack Atlas";
+      document.title = labView ? (labChapter?.title ?? "PyTorch Source Lab") + " · Agent Stack Atlas" :
+        project.name + " · Agent Stack Atlas";
       for (const entry of reader.querySelectorAll(".study-toc a")) {
         if (entry.getAttribute("href") === location.hash) entry.setAttribute("aria-current", "location");
         else entry.removeAttribute("aria-current");
@@ -891,5 +901,6 @@
   });
   chooseModule(activeModule);
   window.addEventListener("hashchange", renderStudyLocation);
+  if (sourceLab) renderSourceLabRecommendation(byId("source-lab-recommendation"), sourceLab);
   renderStudyLocation();
 })();

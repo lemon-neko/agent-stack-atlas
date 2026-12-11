@@ -59,6 +59,16 @@ Tokenizer Explorer 用参考模型的聊天串格式展示模板职责，编码�
 
 `deploymentSimulationFields(package)` 把目标参数量、精度、后端和容量适配到当前模拟表单，容量由字节转成 GiB。KV 结构预设仍由模拟表单独立控制。适配只填写草稿，用户应用后才创建新的运行。后续部署模块可以消费同一模型包来演示资产校验、设备放置和服务就绪。
 
+## PyTorch Source Lab
+
+Source Lab 从首页推荐进入，保留 PyTorch 原有的目录树和 nn.Linear 全局执行案例。学习路线在 #study/pytorch/source-lab，正式章节还支持按章节和小节定位，例如 #study/pytorch/source-lab/tensor/views。路线中的 Planned 条目只显示题目与状态。
+
+- [内容数据](../data/pytorch-source-lab.json)独立声明章节、问题、实验与源码证据。构建核对引用结构、实验标识和项目固定提交的一致性。
+- [逻辑模块](../src/source-lab.mjs)提供路由解析、Strided Tensor 索引、对象生命期、内存估算和显存缓存模型。页面只负责把这些状态映射成控件、Inspector 和时间轴。
+- [阅读界面](../src/atlas-source-lab.js)沿用图谱的 hash 导航、静态构建与样式变量。窄屏证据随选中知识点就地显示。
+
+Allocator Playground 将每次申请、切分、释放、合并和归还记录为事件快照。从过去状态重新操作时，时间轴沿该快照继续。模型采用单设备、单 Pool、单 Stream、整数 MiB 和 24 GiB 预算，省略 CUDA Event、真实分配器策略及 OOM 重试。源码路径与区间指向 PyTorch 项目条目所用的固定提交，更新版本时需同时复核实验室引用和原有源码目录快照。
+
 ## 收录原则
 
 - 项目有公开源码与可核对的官方材料，且能代表一个清晰的工程职责。
