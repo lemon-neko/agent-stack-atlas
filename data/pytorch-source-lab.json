@@ -3,7 +3,7 @@
   "revision": "31a77fc9c0a7c6fff15a1ff58c743f53b1a9d457",
   "recommendation": {
     "title": "从 PyTorch 开始，理解 AI 系统",
-    "description": "从一个 Tensor 出发，沿固定版本源码看数据如何存储、对象何时释放、CUDA 显存怎样复用。后续再沿这条路线进入算子分发和设备执行。"
+    "description": "沿固定版本源码，从 Tensor 布局、对象生命周期和显存复用，走到 GPU 异步执行、Python / C++ Binding 和 ATen 代码生成。"
   },
   "refs": {
     "tensor-design": {
@@ -236,6 +236,296 @@
       "start": 4538,
       "end": 4576,
       "detail": "已完成的事件逐一减少 event_count，计数归零时进入 free_block。"
+    },
+    "stream-python": {
+      "label": "Python CUDA Stream",
+      "path": "torch/cuda/streams.py",
+      "start": 17,
+      "end": 34,
+      "detail": "Python 包装暴露设备上的有序任务序列。",
+      "code": "class Stream(torch._C._CudaStreamBase):"
+    },
+    "stream-pool": {
+      "label": "CUDA Stream Pool",
+      "path": "c10/cuda/CUDAStream.h",
+      "start": 13,
+      "end": 41,
+      "detail": "按设备和优先级维护池，按需初始化并轮转取用。多个包装可能引用同一个底层 Stream。"
+    },
+    "stream-native": {
+      "label": "C++ CUDAStream",
+      "path": "c10/cuda/CUDAStream.h",
+      "start": 60,
+      "end": 76,
+      "detail": "C++ 包装关联 c10::Stream，检查型构造函数要求 CUDA 设备。",
+      "code": "class C10_CUDA_API CUDAStream {\n public:\n  enum Unchecked { UNCHECKED };\n\n  /// Construct a CUDAStream from a Stream.  This construction is checked,\n  /// and will raise an error if the Stream is not, in fact, a CUDA stream.\n  explicit CUDAStream(Stream stream) : stream_(stream) {\n    TORCH_CHECK(stream_.device_type() == DeviceType::CUDA);\n  }"
+    },
+    "stream-wait": {
+      "label": "wait_stream 建立执行依赖",
+      "path": "torch/cuda/streams.py",
+      "start": 65,
+      "end": 77,
+      "detail": "记录源流当前点，再让目标流等待。只影响之后提交给目标流的工作。",
+      "code": "self.wait_event(stream.record_event())"
+    },
+    "record-contract": {
+      "label": "record_stream 的生命周期契约",
+      "path": "torch/_tensor_docs.py",
+      "start": 3966,
+      "end": 4010,
+      "detail": "登记额外使用的流，也可由调用者将额外工作显式同步回分配流，再释放持有者。"
+    },
+    "free-locked": {
+      "label": "free_locked 的释放请求",
+      "path": "c10/cuda/CUDACachingAllocator.cpp",
+      "start": 2560,
+      "end": 2615,
+      "detail": "allocated 清零并减少 allocated_bytes。普通路径有额外流时插入 Event，否则进入 free_block。",
+      "code": "void free_locked(\n    Block* block,\n    const std::shared_ptr<GatheredContext>& context) {\n  block->allocated = false;"
+    },
+    "prepare-malloc": {
+      "label": "后续分配前查询 Event",
+      "path": "c10/cuda/CUDACachingAllocator.cpp",
+      "start": 1796,
+      "end": 1819,
+      "detail": "普通非捕获路径在申请前调用 process_events。CUDA Graph 捕获有单独处理。"
+    },
+    "python-tensor": {
+      "label": "torch.Tensor 的 Python 继承关系",
+      "path": "torch/_tensor.py",
+      "start": 102,
+      "end": 110,
+      "detail": "用户侧 Tensor 继承扩展类型 torch._C.TensorBase。",
+      "code": "class Tensor(torch._C.TensorBase):"
+    },
+    "native-extension": {
+      "label": "导入 torch._C 扩展模块",
+      "path": "torch/__init__.py",
+      "start": 502,
+      "end": 507,
+      "detail": "初始化时加载动态扩展提供的接口。",
+      "code": "from torch._C import *  # noqa: F403"
+    },
+    "extension-type": {
+      "label": "原生扩展类型的实例布局",
+      "path": "torch/csrc/autograd/python_variable.cpp",
+      "start": 3647,
+      "end": 3689,
+      "detail": "PyTypeObject 的公开名称是 torch._C.TensorBase，实例基础大小是 sizeof(THPVariable)。",
+      "code": "static PyTypeObject THPVariableType = {\n    PyVarObject_HEAD_INIT(&THPVariableMetaType, 0)\n    \"torch._C.TensorBase\", /* tp_name */\n    sizeof(THPVariable), /* tp_basicsize */\n    0, /* tp_itemsize */\n    THPVariable_dealloc, /* tp_dealloc */"
+    },
+    "thp-variable": {
+      "label": "THPVariable 内嵌 C++ Tensor 句柄",
+      "path": "torch/csrc/autograd/python_variable.h",
+      "start": 17,
+      "end": 28,
+      "detail": "CPython 对象头之后有 at::Tensor cdata 和 hook 字段。",
+      "code": "struct THPVariable {\n  PyObject_HEAD\n  // Payload\n  at::Tensor cdata;\n  // Hooks to be run on backwards pass (corresponds to Python attr\n  // '_backwards_hooks', set by 'register_hook')\n  PyObject* backward_hooks = nullptr;"
+    },
+    "tensor-unpack": {
+      "label": "THPVariable_Unpack 访问 cdata",
+      "path": "torch/csrc/autograd/python_variable.h",
+      "start": 74,
+      "end": 80,
+      "detail": "通过已有 Python 对象借用 at::Tensor 引用，沿用原来的 Storage。",
+      "code": "inline const at::Tensor& THPVariable_Unpack(THPVariable* var) {\n  return var->cdata;\n}\n\ninline const at::Tensor& THPVariable_Unpack(PyObject* obj) {\n  return THPVariable_Unpack(reinterpret_cast<THPVariable*>(obj));\n}"
+    },
+    "size-registration": {
+      "label": "size 的方法表入口",
+      "path": "tools/autograd/templates/python_variable_methods.cpp",
+      "start": 1307,
+      "end": 1312,
+      "detail": "模板里的手写方法表项绑定到 THPVariable_size。",
+      "code": "{\"size\", castPyCFunctionWithKeywords(THPVariable_size), METH_VARARGS | METH_KEYWORDS, nullptr},"
+    },
+    "size-parse": {
+      "label": "size 解析可选 dim",
+      "path": "tools/autograd/templates/python_variable_methods.cpp",
+      "start": 97,
+      "end": 112,
+      "detail": "先取 C++ 句柄，再解析参数，并处理 __torch_function__ 分支。",
+      "code": "static PythonArgParser parser({\n  \"size(int64_t? dim=None)\",\n});\nauto& self_ = THPVariable_Unpack(self);\nParsedArgs<3> parsed_args;\nauto r = parser.parse(self, args, kwargs, parsed_args);"
+    },
+    "size-dimension": {
+      "label": "指定 dim 的分支",
+      "path": "tools/autograd/templates/python_variable_methods.cpp",
+      "start": 110,
+      "end": 120,
+      "detail": "普通调用读取 sym_size 并转换为 Python 值，具体尺寸的示例返回 int。",
+      "code": "if (!r.toInt64Optional(0).has_value()) {\n  return THPSize_NewFromSymSizes(self_);\n}\nif (jit::tracer::isTracing()) {\n  // will error out if a tensor has symints\n  return wrap(jit::tracer::getSizeOf(self_, r.toInt64(0)));\n} else {\n  return torch::toPyObject(self_.sym_size(r.toInt64(0)));\n}"
+    },
+    "size-vector": {
+      "label": "缺省 dim 构造 torch.Size",
+      "path": "torch/csrc/Size.cpp",
+      "start": 45,
+      "end": 69,
+      "detail": "读取 sym_sizes，分配 Python 尺寸对象，按维构造条目。",
+      "code": "PyObject* THPSize_NewFromSymSizes(const at::Tensor& self_) {\n  auto sym_sizes = self_.sym_sizes();\n\n  auto ret = THPObjectPtr(THPSizeType.tp_alloc(\n      &THPSizeType, static_cast<Py_ssize_t>(sym_sizes.size())));"
+    },
+    "tensor-size": {
+      "label": "TensorBase 转发 sym_size",
+      "path": "aten/src/ATen/core/TensorBase.h",
+      "start": 170,
+      "end": 177,
+      "detail": "沿 impl_ 读取 TensorImpl 的尺寸元数据。",
+      "code": "c10::SymInt sym_size(int64_t dim) const {\n  return impl_->sym_size(dim);\n}"
+    },
+    "relu-schema": {
+      "label": "relu 的 Schema",
+      "path": "aten/src/ATen/native/native_functions.yaml",
+      "start": 5086,
+      "end": 5098,
+      "detail": "声明函数、方法与各后端映射。",
+      "code": "- func: relu(Tensor self) -> Tensor\n  device_check: NoCheck   # TensorIterator\n  variants: function, method\n  dispatch:\n    CPU, CUDA, MPS, XPU: relu\n    MTIA: relu_mtia\n    MkldnnCPU: mkldnn_relu\n    QuantizedCPU: relu_quantized_cpu\n    QuantizedCUDA: relu_quantized_cuda\n    NestedTensorCPU, NestedTensorHPU, NestedTensorCUDA, NestedTensorXPU: NestedTensor_relu\n    SparseCPU, SparseCUDA, SparseMPS, SparseXPU: relu_sparse\n    SparseCsrCPU, SparseCsrCUDA, SparseCsrMeta, SparseCsrXPU: relu_sparse_csr\n  tags: [core, pointwise]"
+    },
+    "relu-native": {
+      "label": "relu 常见原生实现",
+      "path": "aten/src/ATen/native/Activation.cpp",
+      "start": 513,
+      "end": 516,
+      "detail": "这条原生实现复用 clamp_min。",
+      "code": "Tensor relu(const Tensor & self) {\n  TORCH_CHECK_NOT_IMPLEMENTED(self.scalar_type() != at::kBool, \"Boolean inputs not supported for relu\");\n  return at::clamp_min(self, 0);\n}"
+    },
+    "add-schema": {
+      "label": "add.Tensor 声明",
+      "path": "aten/src/ATen/native/native_functions.yaml",
+      "start": 541,
+      "end": 551,
+      "detail": "返回结果的版本使用 structured_delegate。特殊后端还可分别映射。",
+      "code": "- func: add.Tensor(Tensor self, Tensor other, *, Scalar alpha=1) -> Tensor\n  device_check: NoCheck   # TensorIterator\n  structured_delegate: add.out\n  variants: function, method\n  dispatch:\n    SparseCPU, SparseCUDA, SparseMPS, SparseMeta, SparseXPU: add_sparse\n    SparseCsrCPU, SparseCsrCUDA, SparseCsrMeta, SparseCsrXPU: add_sparse_csr\n    MkldnnCPU: mkldnn_add\n    ZeroTensor: add_zerotensor\n    NestedTensorCPU, NestedTensorHPU, NestedTensorCUDA, NestedTensorXPU: NestedTensor_add_Tensor\n  tags: [core, pointwise]"
+    },
+    "add-inplace": {
+      "label": "add_.Tensor 声明",
+      "path": "aten/src/ATen/native/native_functions.yaml",
+      "start": 553,
+      "end": 562,
+      "detail": "可写 self 和返回值共享别名集 a。",
+      "code": "- func: add_.Tensor(Tensor(a!) self, Tensor other, *, Scalar alpha=1) -> Tensor(a!)\n  device_check: NoCheck   # TensorIterator\n  variants: method\n  structured_delegate: add.out\n  dispatch:\n    SparseCPU, SparseCUDA, SparseMPS, SparseMeta, SparseXPU: add_sparse_\n    SparseCsrCPU, SparseCsrCUDA, SparseCsrMeta, SparseCsrXPU: add_sparse_csr_\n    MkldnnCPU: mkldnn_add_\n    NestedTensorCPU, NestedTensorHPU, NestedTensorCUDA, NestedTensorXPU: NestedTensor_add__Tensor\n  tags: pointwise"
+    },
+    "add-out": {
+      "label": "add.out 结构化声明",
+      "path": "aten/src/ATen/native/native_functions.yaml",
+      "start": 564,
+      "end": 583,
+      "detail": "可写 out 与返回值共享别名集；声明 TensorIteratorBase 和 ufunc 循环信息。",
+      "code": "- func: add.out(Tensor self, Tensor other, *, Scalar alpha=1, Tensor(a!) out) -> Tensor(a!)\n  device_check: NoCheck   # TensorIterator\n  structured: True\n  structured_inherits: TensorIteratorBase\n  ufunc_inner_loop:\n    Generic: add (AllAndComplex, BFloat16, Half, ComplexHalf)\n    ScalarOnly: add (Bool)\n  dispatch:\n    SparseCPU, SparseMeta: add_out_sparse_cpu\n    SparseCUDA: add_out_sparse_cuda\n    SparseMPS: add_out_sparse_mps\n    SparseXPU: add_out_sparse_xpu\n    SparseCsrCPU, SparseCsrMeta: add_out_sparse_compressed_cpu\n    SparseCsrCUDA: add_out_sparse_compressed_cuda\n    SparseCsrXPU: add_out_sparse_compressed_xpu\n    MkldnnCPU: mkldnn_add_out\n    MPS: add_out_mps\n    MTIA: add_out_mtia\n    XPU: add_out_xpu\n  tags: pointwise"
+    },
+    "linear-schema": {
+      "label": "linear 的 Schema",
+      "path": "aten/src/ATen/native/native_functions.yaml",
+      "start": 3336,
+      "end": 3341,
+      "detail": "普通组合实现与 MPS、NestedTensor 特化分别映射。",
+      "code": "- func: linear(Tensor input, Tensor weight, Tensor? bias=None) -> Tensor\n  python_module: nn\n  dispatch:\n    CompositeImplicitAutograd: linear\n    NestedTensorCPU, NestedTensorHPU, NestedTensorCUDA, NestedTensorXPU: nested_linear\n    MPS: _mps_linear"
+    },
+    "yaml-parse": {
+      "label": "构建期载入 YAML",
+      "path": "torchgen/gen.py",
+      "start": 259,
+      "end": 286,
+      "detail": "读 YAML 和合法 tags，调用结构化解析器并缓存 ParsedYaml。"
+    },
+    "native-model": {
+      "label": "解析 NativeFunction 与 BackendIndex",
+      "path": "torchgen/gen.py",
+      "start": 185,
+      "end": 224,
+      "detail": "逐条解析算子并累积后端索引，然后检查跨算子的约束。",
+      "code": "        func, m = NativeFunction.from_yaml(e, loc, valid_tags, ignore_keys)\n        rs.append(func)\n        BackendIndex.grow_index(bs, m)\nerror_check_native_functions(rs)"
+    },
+    "python-gen": {
+      "label": "Python 方法与函数的绑定生成",
+      "path": "tools/autograd/gen_python_functions.py",
+      "start": 271,
+      "end": 306,
+      "detail": "从原生声明加载签名，再为方法与函数生成绑定。"
+    },
+    "python-method-gen": {
+      "label": "生成 Python 方法入口",
+      "path": "tools/autograd/gen_python_functions.py",
+      "start": 905,
+      "end": 923,
+      "detail": "method_impl 处理签名及重载。"
+    },
+    "python-case-gen": {
+      "label": "生成签名的调用分支",
+      "path": "tools/autograd/gen_python_functions.py",
+      "start": 1021,
+      "end": 1040,
+      "detail": "emit_dispatch_case 输出该签名的调用片段。"
+    },
+    "aten-headers": {
+      "label": "ATen 头文件入口",
+      "path": "torchgen/gen.py",
+      "start": 2174,
+      "end": 2190,
+      "detail": "头文件生成读取声明、分组与 BackendIndex。"
+    },
+    "aten-sources": {
+      "label": "ATen 源文件入口",
+      "path": "torchgen/gen.py",
+      "start": 2336,
+      "end": 2354,
+      "detail": "根据算子与结构化、后端数据生成 C++ 源文件。"
+    },
+    "registration-model": {
+      "label": "注册生成的目标与后端",
+      "path": "torchgen/dest/register_dispatch_key.py",
+      "start": 243,
+      "end": 254,
+      "detail": "RegisterDispatchKey 以 BackendIndex 和生成目标驱动。"
+    },
+    "registration-gen": {
+      "label": "后端注册代码输出",
+      "path": "torchgen/dest/register_dispatch_key.py",
+      "start": 1048,
+      "end": 1053,
+      "detail": "生成 m.impl 片段，关联算子名称与对应实现入口。",
+      "code": "elif self.target is Target.REGISTRATION:\n    return f'm.impl(\"{f.func.name}\", TORCH_FN({sig.name()}));'"
+    },
+    "add-math": {
+      "label": "手写 add 的数学语义",
+      "path": "aten/src/ATen/native/ufunc/add.h",
+      "start": 14,
+      "end": 25,
+      "detail": "单元素 self + alpha × other，以及单独的向量化重载。",
+      "code": "template <typename T>\nC10_HOST_DEVICE C10_ALWAYS_INLINE T add(T self, T other, T alpha) __ubsan_ignore_undefined__ {\n  return self + alpha * other;\n}"
+    },
+    "ufunc-files": {
+      "label": "后端构建产物命名模板",
+      "path": "torchgen/gen.py",
+      "start": 2494,
+      "end": 2535,
+      "detail": "根据 ufunc 配置与适用后端写出生成文件，文件名由模板推得。"
+    },
+    "ufunc-cpu": {
+      "label": "生成 CPU 结构化包装",
+      "path": "torchgen/dest/ufunc.py",
+      "start": 388,
+      "end": 400,
+      "detail": "生成 CPU stub 的声明和调用包装。"
+    },
+    "ufunc-cpu-kernel": {
+      "label": "生成 CPU kernel 包装",
+      "path": "torchgen/dest/ufunc.py",
+      "start": 502,
+      "end": 521,
+      "detail": "按 dtype、CPUScalar 和 CPUVector 等信息组合 ufunc 路径。"
+    },
+    "ufunc-cuda": {
+      "label": "生成 CUDA functor 与 dtype 分支",
+      "path": "torchgen/dest/ufunc.py",
+      "start": 295,
+      "end": 316,
+      "detail": "按 dtype 组织 CUDA functor 和调度代码。"
+    },
+    "dispatcher-entry": {
+      "label": "运行时提取分发键并查实现",
+      "path": "aten/src/ATen/core/dispatch/Dispatcher.h",
+      "start": 784,
+      "end": 807,
+      "detail": "调用时提取 DispatchKeySet，并据此查找 KernelFunction。",
+      "code": "auto dispatchKeySet =\n    op.operatorDef_->op.dispatchKeyExtractor()\n        .template getDispatchKeySetUnboxed<Args...>(args...);"
     }
   },
   "chapters": [
@@ -283,9 +573,18 @@
             "tensor-fields",
             "storage-handle",
             "storage-impl",
-            "data-ptr"
+            "data-ptr",
+            "python-tensor",
+            "extension-type",
+            "thp-variable"
           ],
-          "demo": "tensor-objects"
+          "demo": "tensor-objects",
+          "links": [
+            [
+              "继续追踪 Python 包装对象",
+              "binding/object-model"
+            ]
+          ]
         },
         {
           "id": "transpose",
@@ -427,13 +726,23 @@
           "title": "CUDA Allocator Playground",
           "question": "从一次 3 GiB 的申请，到释放、合并、归还缓存，内存状态如何变化？",
           "reasoning": "以三段初始缓存观察选择、切分和合并。点击已分配块执行 Free，选中时间轴事件可重放到对应快照。",
-          "implementation": "在本教学模型里，单设备、单 Pool、单 Stream 以 MiB 为最小粒度。未命中时可在 24 GiB 模拟预算内新建 Segment，清理缓存只归还完整空闲的 Segment。",
-          "tradeoff": "所有数值和事件均为教学模拟。大小对齐、真实异步事件、分配器配置、碎片策略和 OOM 重试留在真实实现。",
+          "implementation": "模型使用单设备、单 Pool、整数 MiB 与 24 GiB 预算。可在不同分配流申请，登记额外流，推进 Event，再主动 Poll。未命中可在预算内新增 Segment。",
+          "tradeoff": "等待 Event 的块仍算 Active，不能被重用、合并或归还。推进表示 Event 完成，Poll 或后续 Allocate 才处理它。教学模型省略 CUDA Graph、实际大小对齐与 OOM 重试。",
           "refs": [
             "allocator-policy",
-            "cache-return"
+            "cache-return",
+            "record-stream",
+            "free-locked",
+            "insert-events",
+            "process-events"
           ],
-          "demo": "allocator"
+          "demo": "allocator",
+          "links": [
+            [
+              "理解 CUDA Event 与延迟回收",
+              "gpu-async/reclamation"
+            ]
+          ]
         }
       ],
       "experiment": {
@@ -447,37 +756,296 @@
       "id": "gpu-async",
       "title": "GPU 异步执行",
       "question": "CPU 释放对象后，GPU 还在计算怎么办？",
-      "status": "preview",
-      "prerequisites": "先完成 CUDA 显存管理，理解缓存池里的 Block 和释放操作。",
-      "questions": [
-        "同一 Stream 的执行顺序如何保护同一块内存的复用？",
-        "另一条 Stream 使用了该块时，分配器从哪里知道它仍然在用？",
-        "CUDA Event 怎样把 GPU 完成信号反馈给 CPU 侧分配器？",
-        "CPU 强引用计数已经归零，为什么 Block 还可能暂时无法入池？"
+      "status": "ready",
+      "prerequisites": "理解 Block、空闲池与释放请求。",
+      "aliases": {
+        "questions": "event-queues"
+      },
+      "sections": [
+        {
+          "id": "cpu-gpu",
+          "title": "CPU 提交与 GPU 执行",
+          "question": "连续写 a + 1、b * 2 和 c @ a 时，CPU 要等上一次 GPU 计算完成吗？",
+          "reasoning": "可以提交后继续准备下一项，设备按依赖运行。区分 CPU 提交、队列等待与 Kernel 执行，才能判断哪里发生等待。",
+          "implementation": "对比同一 Stream 的三个有依赖任务。同步模式每次提交后等待；异步模式把后续 Kernel 先排入队列。",
+          "tradeoff": "时长是教学 Tick。异步减少提交方等待，单个 Kernel 的模拟时长保持一致。",
+          "refs": [
+            "stream-python"
+          ],
+          "demo": "cpu-gpu"
+        },
+        {
+          "id": "streams",
+          "title": "CUDA Stream 的有序队列",
+          "question": "GPU 异步接收多个任务时，如何保持依赖顺序？",
+          "reasoning": "同一 Stream 是有序序列。异流任务可能重叠，有依赖时需显式协调。",
+          "implementation": "Python 和 C++ 各自暴露 Stream 包装。部分底层 Stream 从按设备、优先级管理的池获取，以复用创建开销。",
+          "tradeoff": "同一优先级的池会轮转。多条 Stream 不保证物理并行，硬件资源与依赖都会限制执行。",
+          "refs": [
+            "stream-python",
+            "stream-native",
+            "stream-pool"
+          ],
+          "demo": "multi-stream"
+        },
+        {
+          "id": "lifetimes",
+          "title": "三条生命周期",
+          "question": "Tensor 的 CPU 引用归零时，GPU 是否还会访问这块地址？",
+          "reasoning": "分别考虑 CPU 对象、GPU 内存访问和分配器 Block。前者结束时，已排队的 GPU 工作可能仍在访问。",
+          "implementation": "同一分配流可以凭任务顺序安全复用地址。Native 缓存按 Stream 优先再按大小查找，异流使用要协调其最后一次访问。",
+          "tradeoff": "同流复用依赖正确提交顺序。缺少跨流协调会让读写产生竞争。",
+          "refs": [
+            "allocator-policy",
+            "block-order",
+            "best-fit"
+          ],
+          "links": [
+            [
+              "回看 Best Fit",
+              "cuda-allocator/best-fit"
+            ]
+          ]
+        },
+        {
+          "id": "wait-record",
+          "title": "wait_stream 与 record_stream",
+          "question": "S1 生产、S2 消费时，怎样同时管理执行顺序和内存复用？",
+          "reasoning": "让 S2 的后续工作等 S1 的生产完成，再让分配器知道 S2 还在使用该地址。",
+          "implementation": "wait_stream 将源流当前点记为 Event 并给目标流排入等待，CPU 可以继续；record_stream 登记额外使用流。若自己控制完整生命周期，可在释放前把异流使用同步回分配流。",
+          "tradeoff": "record_stream 处理生命周期，不能代替生产者与消费者的执行依赖。仅执行 S2 等待 S1 也没有登记额外的使用者。",
+          "refs": [
+            "stream-wait",
+            "record-contract",
+            "record-stream",
+            "block"
+          ]
+        },
+        {
+          "id": "reclamation",
+          "title": "CUDA Event 与延迟回收",
+          "question": "怎样让 Block 等待使用它的 GPU 工作，同时避免每次释放都全局同步？",
+          "reasoning": "把 Event 作为 Stream 进度标记。cudaEventRecord 排入标记，cudaEventQuery 查询完成，cudaEventSynchronize 等待标记，cudaStreamWaitEvent 为目标流排入等待。",
+          "implementation": "free_locked 先置 allocated 为 false。有额外流时 insert_events 为每条流插入 Event 并累加 event_count。非捕获路径在后续分配前查询，计数归零才 free_block。",
+          "tradeoff": "Event 已完成和已被查询处理是两个状态。这里讨论 Native 普通路径，CUDA Graph 和 cudaMallocAsync 有单独机制。",
+          "refs": [
+            "free-locked",
+            "insert-events",
+            "process-events",
+            "prepare-malloc"
+          ],
+          "links": [
+            [
+              "进入原显存实验，操作 Stream 与 Event",
+              "cuda-allocator/playground"
+            ]
+          ]
+        },
+        {
+          "id": "event-queues",
+          "title": "为什么按 Stream 使用 FIFO？",
+          "question": "A 的队首卡住，B 的已完成事件应该一起等吗？",
+          "reasoning": "全局 FIFO 会跨流队头阻塞；全量遍历可回收 B，却会查询 A 队首后面的未完成事件。按流分组利用同流有序性，跳过本队列的尾部，同时继续查其他流。",
+          "implementation": "3 流各 100 个未完成事件时，全量遍历查 300 次，分组查 3 次。若待处理 Event 为 N，Stream 数为 S，已处理数为 K，query 次数的量级分别为 O(N) 和 O(S + K)。",
+          "tradeoff": "这里比较查询次数。所有事件均完成时仍需逐个处理，完整分配器操作还有其他开销。",
+          "refs": [
+            "process-events"
+          ],
+          "demo": "event-queue"
+        }
       ],
-      "refs": [
-        "record-stream",
-        "insert-events",
-        "process-events"
-      ]
+      "experiment": {
+        "intro": "在 CUDA 环境对照 S1 生产、S2 消费、执行依赖和生命周期登记。",
+        "code": "import torch\n\ns1, s2 = torch.cuda.Stream(), torch.cuda.Stream()\nwith torch.cuda.stream(s1):\n    a = torch.ones(1024, device='cuda')\ns2.wait_stream(s1)\nwith torch.cuda.stream(s2):\n    b = a * 2\n    a.record_stream(s2)\ndel a\ns2.synchronize()\nprint(b[0].item())",
+        "observe": "预期输出 2.0。最后的 synchronize 用于读取结果，这段代码没有测量性能。"
+      },
+      "nextQuestion": "Python Tensor 怎样关联 C++ Tensor，再把工作交给设备？"
     },
     {
       "id": "binding",
       "title": "Python / C++ Binding",
-      "question": "Python 如何调用底层 C++？",
-      "status": "planned"
+      "question": "Python 怎样调用 C++ 并复用 Tensor 数据？",
+      "status": "ready",
+      "prerequisites": "先认识 TensorImpl 与 StorageImpl。",
+      "sections": [
+        {
+          "id": "language-boundary",
+          "title": "为什么需要语言绑定？",
+          "question": "a + b 写在 Python，C++ 怎样拿到 a、b？",
+          "reasoning": "Python 提供用户接口，CPython 扩展负责参数解析、原生句柄与返回值包装。C++ 运行时负责进一步派发操作。",
+          "implementation": "原生扩展在同一个进程中导入并调用。借用已有句柄就能找到同一份 TensorImpl 和 Storage。",
+          "tradeoff": "跨语言取句柄本身不复制数据，算子执行与输出分配另行决定。",
+          "refs": [
+            "native-extension",
+            "python-tensor",
+            "tensor-unpack"
+          ]
+        },
+        {
+          "id": "object-model",
+          "title": "补全 Python Tensor 对象关系",
+          "question": "torch.Tensor、torch._C.TensorBase 与 THPVariable 分别是什么？",
+          "reasoning": "区分 Python 类型继承和实例内存布局。Python torch.Tensor 继承扩展类型，其实例包含 THPVariable 基础布局。",
+          "implementation": "THPVariable 内嵌 C++ at::Tensor cdata；C++ TensorBase 持有指向 TensorImpl 的 intrusive_ptr，再沿 Storage、StorageImpl、DataPtr 访问数据。",
+          "tradeoff": "THPVariable 是这个 Python 实例的扩展对象布局。类型关系、成员关系和共享所有权分别绘制。",
+          "refs": [
+            "python-tensor",
+            "extension-type",
+            "thp-variable",
+            "tensor-handle",
+            "storage-handle"
+          ],
+          "links": [
+            [
+              "打开可切换的 Tensor Object Inspector",
+              "tensor/ownership"
+            ]
+          ]
+        },
+        {
+          "id": "size-call",
+          "title": "单步追踪 a.size(0)",
+          "question": "只读形状时，跨语言调用的最短路径是什么？",
+          "reasoning": "用 size 观察参数、句柄和返回对象，把设备计算留到算子章节。",
+          "implementation": "方法表进入 THPVariable_size，先 Unpack，再解析参数。指定 dim 时读取 sym_size 并转换；缺省 dim 时调用 THPSize_NewFromSymSizes 读取整组尺寸。",
+          "tradeoff": "实验针对普通具体尺寸。源码还覆盖 __torch_function__、Tracing 和符号尺寸。",
+          "refs": [
+            "size-registration",
+            "tensor-unpack",
+            "size-parse",
+            "size-dimension",
+            "size-vector",
+            "tensor-size"
+          ],
+          "demo": "size-call"
+        }
+      ],
+      "experiment": {
+        "intro": "在 CPU 环境比较参数与 Python 返回类型。",
+        "code": "import torch\n\na = torch.tensor([[1, 2, 3], [4, 5, 6]])\nfor result in (a.size(0), a.size(1), a.size()):\n    print(type(result).__name__, result)\nprint(isinstance(a, torch._C.TensorBase))",
+        "observe": "预期是 int 2、int 3、torch.Size([2, 3]) 和 True。"
+      },
+      "nextQuestion": "几千个算子的重载、Python Binding、C++ API 与后端注册，哪些可由同一份声明生成？"
     },
     {
       "id": "aten",
-      "title": "ATen 算子系统",
-      "question": "一个算子是如何被定义的？",
-      "status": "planned"
+      "title": "ATen 算子系统与代码生成",
+      "question": "数千个算子怎样维护接口、后端映射与注册？",
+      "status": "ready",
+      "prerequisites": "理解扩展方法、参数解析和 C++ Tensor 句柄。",
+      "sections": [
+        {
+          "id": "declaration",
+          "title": "从重复接口到声明式设计",
+          "question": "每个算子都手写调用接口、后端对照和注册，如何保持同步？",
+          "reasoning": "集中声明契约、后端映射和标签。接口、包装、注册与部分自动微分代码可以生成，计算语义仍可手写、组合或复用。",
+          "implementation": "native_functions.yaml 是内置原生算子的构建输入。比较 relu、add.Tensor 与 linear。relu 的常见实现复用 clamp_min，linear 普通路径注册一个组合实现。",
+          "tradeoff": "外部算子有其他入口。声明出现 CUDA 不代表一定有独立手写 CUDA Kernel。",
+          "refs": [
+            "relu-schema",
+            "relu-native",
+            "add-schema",
+            "linear-schema"
+          ],
+          "demo": "schema"
+        },
+        {
+          "id": "torchgen",
+          "title": "TorchGen 的构建期工作",
+          "question": "一条声明怎样得到 Python Binding、C++ API 和注册？",
+          "reasoning": "解析 YAML 形成 NativeFunction 与 BackendIndex，Python 和 ATen 生成路径读取共同数据，分别生成调用入口和后端声明与注册，随后参加编译。",
+          "implementation": "RegisterDispatchKey 依据后端索引和生成目标输出 m.impl。选择源码入口可看到模板与生成逻辑。",
+          "tradeoff": "这些是构建期接口与注册。torch.compile 的计算图优化属于另一条链路。",
+          "refs": [
+            "yaml-parse",
+            "native-model",
+            "python-gen",
+            "python-method-gen",
+            "python-case-gen",
+            "aten-headers",
+            "aten-sources",
+            "registration-model",
+            "registration-gen"
+          ]
+        },
+        {
+          "id": "variants",
+          "title": "Functional、In-place 与 Out",
+          "question": "三种加法怎么同时表达输出对象与复用关系？",
+          "reasoning": "Schema 的 Tensor(a!) 表示 alias set a 上可写的张量。同一组结构化变体共享输出准备、元数据和具体计算入口。",
+          "implementation": "add.Tensor 与 add_.Tensor 以 structured_delegate 指向 add.out。add.out 声明 structured、TensorIteratorBase 和 ufunc 循环。每次实验独立初始化输入。",
+          "tradeoff": "特殊设备或布局可以单独注册。本节止于声明与变体，TensorIterator 内部另行核对。",
+          "refs": [
+            "add-schema",
+            "add-inplace",
+            "add-out"
+          ],
+          "demo": "variants"
+        },
+        {
+          "id": "ufunc",
+          "title": "从手写数学到设备包装",
+          "question": "能否只给出 self + alpha × other，让生成器处理标准包装？",
+          "reasoning": "手写单元素计算，生成器结合 dtype 和后端生成部分 CPU/CUDA 调用框架。",
+          "implementation": "add.h 提供数学语义。TorchGen 的输出模板可推导 UfuncCPU_add.cpp、UfuncCPUKernel_add.cpp、UfuncCUDA_add.cu 文件名。",
+          "tradeoff": "文件名来自固定提交的模板，本阶段未实际编译产物。只有带相应声明的算子使用这条生成路径。",
+          "refs": [
+            "add-out",
+            "add-math",
+            "ufunc-files",
+            "ufunc-cpu",
+            "ufunc-cpu-kernel",
+            "ufunc-cuda",
+            "native-model",
+            "python-gen",
+            "registration-gen"
+          ],
+          "demo": "codegen"
+        },
+        {
+          "id": "build-runtime",
+          "title": "构建期与运行期对照",
+          "question": "运行 torch.add 时会再次解析 YAML 吗？",
+          "reasoning": "构建期生成并编译接口与注册。运行期提供 Python 实参，绑定层和 C++ API 把调用交给 Dispatcher。",
+          "implementation": "生成注册和已编译的实现把两段连接起来。运行期取得 DispatchKeySet，再从注册表定位实现。",
+          "tradeoff": "这里仅建立 Dispatcher 的职责边界。各执行层的优先级与 Redispatch 是后续主题。",
+          "refs": [
+            "aten-sources",
+            "registration-gen",
+            "dispatcher-entry"
+          ],
+          "demo": "build-runtime",
+          "links": [
+            [
+              "进入 Dispatcher 共读问题",
+              "dispatcher/questions"
+            ]
+          ]
+        }
+      ],
+      "experiment": {
+        "intro": "在 CPU 环境对照三种调用的数值与对象身份。",
+        "code": "import torch\n\nfor mode in ('functional', 'in-place', 'out'):\n    a = torch.tensor([1, 2, 3])\n    b = torch.tensor([4, 5, 6])\n    c = torch.empty_like(a)\n    if mode == 'functional':\n        result = torch.add(a, b, alpha=2)\n    elif mode == 'in-place':\n        result = a.add_(b, alpha=2)\n    else:\n        result = torch.add(a, b, alpha=2, out=c)\n    print(mode, result.tolist(), result is a, result is c)",
+        "observe": "结果均为 [9, 12, 15]，in-place 返回 a，out 返回 c。"
+      },
+      "nextQuestion": "同一个 torch.add 如何在 CPU、CUDA、Autograd 与 Autocast 等执行条件下选对实现？"
     },
     {
       "id": "dispatcher",
-      "title": "Dispatcher",
-      "question": "如何选择设备和执行模式对应的算子？",
-      "status": "planned"
+      "title": "Dispatcher / DispatchKeySet / Redispatch",
+      "question": "如何为同一个算子选择设备与执行语义？",
+      "status": "preview",
+      "prerequisites": "先对照 ATen 的构建期与运行期。",
+      "questions": [
+        "为什么 if/else 判断设备不足以覆盖 Autograd、Autocast、Sparse、Python Dispatch、Functionalization 和 vmap？",
+        "如何表示一次调用同时具备的多个分发条件？",
+        "不同执行层如何决定优先级？",
+        "一层工作结束后怎样继续调用下层实现？",
+        "Redispatch 如何避免重复进入当前层？"
+      ],
+      "refs": [
+        "dispatcher-entry"
+      ]
     },
     {
       "id": "device-kernel",

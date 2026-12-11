@@ -522,11 +522,12 @@
       byId("skip-link").textContent = "跳到章节正文";
       document.title = labView ? (labChapter?.title ?? "PyTorch Source Lab") + " · Agent Stack Atlas" :
         project.name + " · Agent Stack Atlas";
+      const targetHash = labView && section ? readerKey + "/" + section : location.hash;
       for (const entry of reader.querySelectorAll(".study-toc a")) {
-        if (entry.getAttribute("href") === location.hash) entry.setAttribute("aria-current", "location");
+        if (entry.getAttribute("href") === targetHash) entry.setAttribute("aria-current", "location");
         else entry.removeAttribute("aria-current");
       }
-      const target = (section && byId(location.hash.slice(1))) || byId("study-title");
+      const target = (section && byId(targetHash.slice(1))) || byId("study-title");
       target.focus({ preventScroll: true });
       if (section) target.scrollIntoView();
       else window.scrollTo(0, 0);

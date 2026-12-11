@@ -67,7 +67,9 @@ Source Lab 从首页推荐进入，保留 PyTorch 原有的目录树和 nn.Linea
 - [逻辑模块](../src/source-lab.mjs)提供路由解析、Strided Tensor 索引、对象生命期、内存估算和显存缓存模型。页面只负责把这些状态映射成控件、Inspector 和时间轴。
 - [阅读界面](../src/atlas-source-lab.js)沿用图谱的 hash 导航、静态构建与样式变量。窄屏证据随选中知识点就地显示。
 
-Allocator Playground 将每次申请、切分、释放、合并和归还记录为事件快照。从过去状态重新操作时，时间轴沿该快照继续。模型采用单设备、单 Pool、单 Stream、整数 MiB 和 24 GiB 预算，省略 CUDA Event、真实分配器策略及 OOM 重试。源码路径与区间指向 PyTorch 项目条目所用的固定提交，更新版本时需同时复核实验室引用和原有源码目录快照。
+Allocator Playground 将申请、切分、释放、合并和归还记录为事件快照。从过去状态重新操作时，时间轴沿该快照继续。模型采用单设备、单 Pool、整数 MiB 和 24 GiB 预算。分配流参与 Best Fit，额外使用流产生待处理 Event。推进 Stream 只改变 Event 的完成状态，Poll 或后续分配才处理完成事件。Awaiting Free 的 Block 仍算 Active，不参加查找、合并或归还。模型省略真实 CUDA Graph 行为、大小对齐和 OOM 重试。
+
+[运行时教学逻辑](../src/source-lab-runtime.mjs)提供 CPU/GPU 时序、Stream 资源槽、Event 查询策略、size 参数分支和 add 变体。[后续实验界面](../src/atlas-source-lab-runtime.js)复用统一的源码 Inspector。ATen 实验中的生成片段标注为教学示意，推导的文件名来自固定提交的模板。源码路径与区间沿用项目固定提交，更换提交时同时复核实验室引用和原有源码目录快照。
 
 ## 收录原则
 

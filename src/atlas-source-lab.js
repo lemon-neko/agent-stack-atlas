@@ -106,6 +106,19 @@ function sourceLabTabs(items, handle, className = "source-lab-controls") {
   } };
 }
 
+function sourceLabSelect(label, choices, onChange) {
+  const field = atlasElement("label", label + " ");
+  const select = atlasElement("select");
+  for (const [value, text] of choices) {
+    const option = atlasElement("option", text);
+    option.value = value;
+    select.append(option);
+  }
+  select.addEventListener("change", () => onChange(select.value));
+  field.append(select);
+  return { field, select };
+}
+
 function sourceLabListTensor(figure, inspect) {
   const panel = atlasElement("div", undefined, "source-lab-comparison");
   function render(mode) {
@@ -217,7 +230,20 @@ function sourceLabTensorObjects(figure, inspect) {
   const shared = atlasElement("div", undefined, "source-lab-object-lane");
   shared.append(component("StorageImpl · 共享", "storage-impl"), component("DataPtr", "data-ptr"), atlasElement("span", "原始字节缓冲区"));
   graph.append(branches, atlasElement("span", "两条所有权路径汇合 ↓", "source-lab-object-join"), shared);
-  figure.append(graph);
+  const wrapper = atlasElement("div", undefined, "source-lab-object-lane source-lab-language-chain");
+  wrapper.append(component("Python 类型 · torch.Tensor", "python-tensor"),
+    atlasElement("span", "继承 ↓"), component("扩展基类 · torch._C.TensorBase", "extension-type"),
+    atlasElement("span", "同一个 Python 实例的扩展对象布局 ↓"),
+    component("THPVariable", "thp-variable"), atlasElement("span", "内嵌成员 · at::Tensor cdata ↓"),
+    component("C++ Tensor / TensorBase", "tensor-handle"), atlasElement("span", "intrusive_ptr 持有 TensorImpl ↓"));
+  wrapper.hidden = true;
+  const tabs = sourceLabTabs([["cpp", "C++ Runtime"], ["python", "Python Runtime"]], (mode) => {
+    wrapper.hidden = mode === "cpp";
+    tabs.select(mode);
+    inspect(mode === "cpp" ? "tensor-handle" : "python-tensor");
+  });
+  tabs.select("cpp");
+  figure.append(tabs.group, wrapper, graph);
 }
 
 function sourceLabReferences(figure, inspect) {
@@ -391,14 +417,22 @@ function sourceLabAllocator(figure, inspect) {
   const submit = atlasElement("button", "Allocate · 申请");
   submit.type = "submit";
   const controls = atlasElement("div", undefined, "source-lab-controls");
+  const streamControls = atlasElement("div", undefined, "source-lab-controls");
+  const streamLabel = atlasElement("label", "当前 Stream ");
+  const stream = atlasElement("select");
+  streamLabel.append(stream);
+  const selectionDetail = atlasElement("div", undefined, "source-lab-block-detail");
+  const events = atlasElement("div");
   const presetLabel = atlasElement("label", "初始缓存 ");
   const preset = atlasElement("select");
   for (const label of ["三段 · 2 / 4 / 8 GiB", "单段 · 4 GiB"]) preset.append(atlasElement("option", label));
   presetLabel.append(preset);
   let history = [initialAllocatorFrame()];
   let cursor = 0;
+  let selectedBlock;
   function showFrame(index, focus = false) {
     cursor = index;
+    selectedBlock = history[cursor].selected[0] ?? selectedBlock;
     render();
     const selected = timeline.querySelector('[aria-current="step"]');
     const item = selected.getBoundingClientRect();
@@ -413,48 +447,93 @@ function sourceLabAllocator(figure, inspect) {
   }
   function reset() {
     history = [initialAllocatorFrame(preset.selectedIndex === 1)];
+    selectedBlock = undefined;
     showFrame(0);
   }
   const back = atlasButton("上一步", () => showFrame(cursor - 1));
   const forward = atlasButton("下一步", () => showFrame(cursor + 1));
   controls.append(presetLabel, atlasButton("归还空闲缓存", () => perform({ type: "clear" })),
     atlasButton("重置", reset), back, forward);
+  streamControls.append(streamLabel, atlasButton("创建 Stream", () => perform({ type: "add-stream" })),
+    atlasButton("推进当前 Stream", () => perform({ type: "advance", stream: stream.value })),
+    atlasButton("Poll Events", () => perform({ type: "poll" })));
+  stream.addEventListener("change", renderSelection);
   preset.addEventListener("change", reset);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    perform({ type: "allocate", size: size.valueAsNumber });
+    perform({ type: "allocate", size: size.valueAsNumber, stream: stream.value });
   });
   form.append(sizeLabel, submit);
   const unit = (value) => value % 1024 ? value + " MiB" : value / 1024 + " GiB";
+  const stateLabels = { active_allocated: "Active Allocated", active_awaiting_free: "Active Awaiting Free", inactive: "Inactive" };
+  function renderSelection() {
+    const state = history[cursor].state;
+    let block;
+    let segmentId;
+    for (const segment of state.segments) {
+      block = segment.blocks.find((entry) => blockKey(segment.id, entry.offset) === selectedBlock);
+      if (block) {
+        segmentId = segment.id;
+        break;
+      }
+    }
+    selectionDetail.replaceChildren();
+    if (!block) {
+      selectionDetail.append(atlasElement("p", "选择一个 Block 查看所属 Stream 和状态。"));
+      return;
+    }
+    const pending = state.events.filter((event) => event.block === selectedBlock);
+    const information = sourceLabTerms([["Block", selectedBlock + " · " + unit(block.size)], ["Block State", stateLabels[allocatorBlockState(block)]],
+      ["Allocation Stream", block.stream], ["Recorded Streams", block.recorded.join(", ") || "—"],
+      ["allocated", String(block.allocated)], ["event_count", String(block.eventCount)],
+      ["Pending Events", pending.map((event) => event.id + "@" + event.stream).join(", ") || "—"]]);
+    selectionDetail.append(information);
+    if (block.allocated) {
+      const actions = atlasElement("div", undefined, "source-lab-controls");
+      const act = (type) => {
+        perform({ type, segmentId, offset: block.offset, stream: stream.value });
+        stream.focus({ preventScroll: true });
+      };
+      actions.append(atlasButton("Record Stream · " + stream.value, () => act("record")),
+        atlasButton("Free Block · 释放", () => act("free")));
+      selectionDetail.append(actions);
+    }
+  }
   function render() {
     const frame = history[cursor];
-    const { allocated, reserved, free, largest, active, inactive, split } = allocatorStats(frame.state);
+    const { allocated, reserved, free, largest, active, inactive, split, awaiting } = allocatorStats(frame.state);
+    const previousStream = stream.value;
+    stream.replaceChildren();
+    for (const [id, completed] of Object.entries(frame.state.streams)) {
+      const option = atlasElement("option", id + " · 进度 " + completed);
+      option.value = id;
+      stream.append(option);
+    }
+    if (Object.hasOwn(frame.state.streams, previousStream)) stream.value = previousStream;
     summary.replaceChildren(sourceLabTerms([
       ["Allocated", unit(allocated)], ["Reserved", unit(reserved)], ["Free in Pool", unit(free)],
       ["Largest Free Block", unit(largest)], ["Active Blocks", String(active)],
-      ["Inactive Blocks", String(inactive)], ["Inactive Split", unit(split)],
+      ["Inactive Blocks", String(inactive)], ["Inactive Split", unit(split)], ["Awaiting Free", unit(awaiting)],
     ], "source-lab-stat-grid"));
     memory.replaceChildren();
     for (const { id, size: capacity, blocks } of frame.state.segments) {
       const row = atlasElement("div", undefined, "source-lab-segment");
       const track = atlasElement("div", undefined, "source-lab-blocks");
       for (const block of blocks) {
-        const label = id + " · +" + block.offset + " MiB · " + unit(block.size);
-        const control = atlasButton(unit(block.size), () => {
-          if (block.allocated) {
-            perform({ type: "free", segmentId: id, offset: block.offset });
-            submit.focus();
-          } else {
-            memory.querySelectorAll("[aria-pressed]").forEach((entry) => entry.setAttribute("aria-pressed", "false"));
-            control.setAttribute("aria-pressed", "true");
-            output.textContent = label + " · 空闲";
-            inspect("block");
-          }
+        const key = blockKey(id, block.offset);
+        const status = allocatorBlockState(block);
+        const label = id + " · +" + block.offset + " MiB · " + unit(block.size) + " · " + stateLabels[status];
+        const control = atlasButton(unit(block.size) + " · " + block.stream, () => {
+          selectedBlock = key;
+          memory.querySelectorAll("[aria-pressed]").forEach((entry) => entry.setAttribute("aria-pressed", String(entry === control)));
+          renderSelection();
+          inspect(block.eventCount ? "insert-events" : "block");
         });
-        control.setAttribute("aria-label", label + (block.allocated ? " · Free 释放" : " · 空闲块"));
+        control.setAttribute("aria-label", label);
         control.dataset.allocated = block.allocated;
-        control.dataset.highlight = frame.selected.includes(blockKey(id, block.offset));
-        if (!block.allocated) control.setAttribute("aria-pressed", "false");
+        control.dataset.blockState = status;
+        control.dataset.highlight = frame.selected.includes(key);
+        control.setAttribute("aria-pressed", String(key === selectedBlock));
         control.style.setProperty("--block-size", block.size);
         track.append(control);
       }
@@ -462,6 +541,13 @@ function sourceLabAllocator(figure, inspect) {
       memory.append(row);
     }
     if (!frame.state.segments.length) memory.append(atlasElement("p", "缓存池为空。下一笔申请将新增 Segment。"));
+    renderSelection();
+    events.replaceChildren();
+    if (frame.state.events.length) {
+      events.append(atlasElement("h4", "待处理 Event"),
+        sourceLabItems(frame.state.events.map((event) => event.id + " · " + event.stream + " · Block " + event.block + " · " +
+          (event.readyAt <= frame.state.streams[event.stream] ? "已完成，等待 Poll" : "GPU 尚未完成"))));
+    }
     timeline.replaceChildren();
     for (const [index, entry] of history.entries()) {
       const item = atlasElement("li");
@@ -478,8 +564,8 @@ function sourceLabAllocator(figure, inspect) {
   }
   const eventHeading = atlasElement("h4", "分配操作时间轴");
   timeline.setAttribute("aria-label", "分配操作时间轴");
-  figure.append(atlasElement("p", "MiB 为输入单位，3072 MiB = 3 GiB。点击已分配的块可释放。"), form, controls, summary,
-    memory, output, eventHeading, timeline);
+  figure.append(atlasElement("p", "3072 MiB = 3 GiB。选中已分配的块后可释放，或切换当前 Stream 并登记一次额外使用。"),
+    form, streamControls, controls, summary, memory, selectionDetail, events, output, eventHeading, timeline);
   render();
 }
 
@@ -491,6 +577,14 @@ const sourceLabRenderDemos = {
   "smart-pointer": [sourceLabSmartPointer, "Smart Pointer Architecture"],
   calculator: [sourceLabCalculator, "Tensor Memory Calculator"],
   allocator: [sourceLabAllocator, "CUDA Allocator Playground"],
+  "cpu-gpu": [sourceLabCpuGpu, "CPU / GPU Execution Timeline"],
+  "multi-stream": [sourceLabMultiStream, "Multi-stream Timeline"],
+  "event-queue": [sourceLabEventQueue, "Event Queue Explorer"],
+  "size-call": [sourceLabSizeCall, "Python / C++ Call Explorer"],
+  schema: [sourceLabSchema, "Operator Schema Inspector"],
+  variants: [sourceLabVariants, "Operator Variants Explorer"],
+  codegen: [sourceLabCodegen, "Operator Codegen Pipeline"],
+  "build-runtime": [sourceLabBuildRuntime, "构建期 / 运行期"],
 };
 
 function buildSourceLab(reader, lab, project, chapter) {
@@ -580,7 +674,7 @@ function buildSourceLab(reader, lab, project, chapter) {
     heading.id = pageHash.slice(1) + "/route";
     heading.tabIndex = -1;
     article.append(heading, sourceLabRouteList(lab, null),
-      atlasElement("p", "前 3 章可直接进入。第 4 章列出待验证的问题及已定位的源码。后续章节按知识依赖排列。"));
+      atlasElement("p", "从已完成章节进入阅读与实验。待深入章节提供预习问题和已定位的源码。"));
   } else if (chapter.status === "preview") {
     const { block, inline, inspect } = evidenceSection("下一轮共读的问题", "questions", chapter.refs[0]);
     block.append(sourceLabItems(chapter.questions));
@@ -609,10 +703,15 @@ function buildSourceLab(reader, lab, project, chapter) {
         const figure = atlasElement("figure", undefined, "lesson-figure source-lab-demo");
         figure.append(atlasElement("figcaption", caption));
         block.append(figure);
-        render(figure, inspect);
+        render(figure, inspect, lab.refs);
       }
       block.append(atlasElement("p", lesson.tradeoff, "study-example"));
       addSources(block, lesson.refs, inspect);
+      if (lesson.links) {
+        const links = atlasElement("div", undefined, "source-lab-actions");
+        for (const [label, path] of lesson.links) links.append(sourceLabLink(label + " →", sourceLabPath + "/" + path));
+        block.append(links);
+      }
       block.append(inline);
       article.append(block);
       firstInspect ??= () => inspect(lesson.refs[0]);

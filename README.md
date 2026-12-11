@@ -33,7 +33,7 @@ Agent Stack Atlas 是一份可交互的 AI 工程图谱。沿同一条执行链�
 
 ## 源码细研
 
-推荐从 [PyTorch Source Lab](https://lemon-neko.github.io/agent-stack-atlas/#study/pytorch/source-lab) 开始。沿 Tensor 内存布局、对象生命周期和 CUDA 缓存分配三章逐步学习，每章提供可操作的模型、固定提交的源码与最小复现实验。GPU 异步执行提供共读问题和源码入口。
+推荐从 [PyTorch Source Lab](https://lemon-neko.github.io/agent-stack-atlas/#study/pytorch/source-lab) 开始。六章从 Tensor 布局、对象生命周期和显存缓存，延伸到 GPU 异步执行、Python / C++ Binding 与 ATen 代码生成。每章提供交互实验和固定提交的源码入口。Dispatcher 提供下一阶段的共读问题。
 
 每章从一个具体问题切入，配有调用流程、源码链接和动手练习。TensorRT-LLM 与 PyTorch 另外提供从仓库根目录展开的可搜索目录树。
 
