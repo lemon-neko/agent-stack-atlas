@@ -131,3 +131,8 @@ test("PyTorch maps to runtime components and keeps submodules pinned independent
   invalid.research.directoryTrees.pytorch.submodules[0][2] = "main";
   assert.throws(() => validateAtlas(invalid), /Invalid repository directory tree: pytorch/u);
 });
+
+test("global search reaches projects outside the active category", () => {
+  assert.deepEqual(getVisibleProjects(projects, null, "torchinductor").map(({ id }) => id), ["pytorch"]);
+  assert.deepEqual(getVisibleProjects(projects, "harness", "torchinductor"), []);
+});

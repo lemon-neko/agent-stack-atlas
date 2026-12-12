@@ -76,7 +76,7 @@ export const categoryLabels = {"harness":"Agent Harness","evaluation":"Agent 评
 export function getVisibleProjects(projects, moduleKey, query) {
   const searchTerms = query.toLowerCase().trim().split(/\s+/u).filter(Boolean);
   return projects.filter((project) => {
-    if (project.module !== moduleKey) return false;
+    if (moduleKey !== null && project.module !== moduleKey) return false;
     const haystack = [
       project.name, project.role, project.summary, project.repo, categoryLabels[project.module], subgroupByProject.get(project.id), ...project.tags,
       ...project.flow, ...project.highlights.flat(), ...Object.values(project.architecture.nodes).flat().filter((item) => typeof item === "string"),

@@ -1,0 +1,125 @@
+:root {
+  --control-radius: 6px;
+  --panel-radius: 10px;
+  --layout-gap: clamp(16px, 3vw, 48px);
+}
+.masthead.shell, #top.shell, .study-reader.shell {
+  width: min(1248px, calc(100% - 2 * var(--layout-gap)));
+}
+#top[data-page="explorer"], .masthead.shell {
+  width: min(1728px, calc(100% - 2 * var(--layout-gap)));
+}
+.masthead { min-height: 64px; gap: 8px 24px; }
+.masthead nav { gap: 4px 8px; }
+.masthead nav a {
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  font-size: 13px;
+}
+.masthead nav a:hover, .masthead nav [aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.masthead nav [aria-current="page"] { border-color: var(--line); color: var(--accent); }
+.repo-link { color: var(--muted); text-decoration: none; font: 12px/1.5 var(--mono); }
+.repo-link:hover { color: var(--ink); }
+.primary { gap: 8px; background: var(--accent); color: var(--paper); border-radius: var(--control-radius); }
+.primary:hover { background: var(--ink); }
+.text-link { text-decoration: none; }
+.text-link:hover { text-decoration: underline; }
+.atlas-kicker {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font: 600 12px/1.5 var(--mono);
+  letter-spacing: .13em;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: clamp(24px, 5vw, 80px);
+  align-items: center;
+  padding-block: clamp(32px, 6vw, 88px);
+  border-bottom: 1px solid var(--line);
+}
+.hero h1 { margin: 0; font-size: clamp(44px, 6vw, 88px); line-height: 1.08; letter-spacing: -.07em; font-weight: 670; }
+.hero h1 span { color: var(--accent); }
+.hero-description { max-width: 27em; margin: 20px 0 0; color: var(--muted); font-size: clamp(14px, 1.4vw, 18px); line-height: 1.8; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; }
+.atlas-blueprint {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  overflow: hidden;
+  background: var(--canvas);
+}
+.atlas-blueprint svg { display: block; width: 100%; height: auto; }
+.atlas-blueprint figcaption { display: flex; justify-content: space-between; gap: 4px 8px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font: 11px/1.5 var(--mono); }
+.blueprint-guides { stroke: var(--strong-line); stroke-dasharray: 3 6; fill: none; }
+.blueprint-signal { stroke: var(--evaluation); stroke-dasharray: 2 4; fill: none; pointer-events: none; }
+.blueprint-layer { --layer: #a1abb9; transition: opacity .2s; }
+.blueprint-layer[data-blueprint="app"] { --layer: #b4c7ec; }
+.blueprint-layer[data-blueprint="harness"] { --layer: var(--harness); }
+.blueprint-layer[data-blueprint="inference"] { --layer: var(--inference); }
+.blueprint-layer[data-blueprint="evaluation"] { --layer: var(--evaluation); }
+.blueprint-layer path { fill: color-mix(in srgb, var(--layer) 8%, var(--canvas)); stroke: color-mix(in srgb, var(--layer) 55%, var(--line)); stroke-linejoin: round; transition: fill .2s, stroke .2s; }
+.blueprint-layer .blueprint-rim { fill: color-mix(in srgb, var(--layer) 16%, var(--canvas)); }
+.blueprint-layer text { fill: var(--layer); font: 600 17px/1 var(--mono); }
+.blueprint-layer .blueprint-note { font-size: 8px; letter-spacing: .08em; }
+.blueprint-observation text { font-size: 13px; }
+.blueprint-observation path { stroke-dasharray: 4 3; }
+.blueprint-layer:is(:hover, :focus-visible) path { fill: color-mix(in srgb, var(--layer) 21%, var(--canvas)); stroke: var(--layer); }
+.atlas-blueprint:has(.blueprint-layer:is(:hover, :focus-visible)) .blueprint-layer:not(:hover, :focus-visible) { opacity: .48; }
+.field-guides { margin-block: clamp(32px, 5vw, 68px); }
+.field-guides .section-head { align-items: end; margin-bottom: 20px; }
+.field-guide-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-block: 1px solid var(--line); }
+.field-guide { display: grid; align-content: start; justify-items: start; gap: 8px; padding: 20px 24px; }
+.field-guide:first-child { padding-left: 0; }
+.field-guide + .field-guide { border-left: 1px solid var(--line); }
+.field-guide svg { width: 92px; height: 34px; margin-bottom: 4px; color: var(--tone); fill: none; stroke: currentColor; stroke-width: 1.4; }
+.field-guide h3, .field-guide p { margin: 0; }
+.field-guide h3 { font-size: 16px; }
+.field-guide p { color: var(--muted); font-size: 14px; }
+.field-guide a { color: var(--tone); font-size: 13px; text-decoration: none; }
+.field-guide a:hover { text-decoration: underline; }
+.field-guide div { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.field-guide .guide-action { color: var(--ink); margin-top: 8px; }
+.atlas-section-description { color: var(--muted); margin: 8px 0 0; }
+.section-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 4.4vw, 52px);
+  font-weight: 660;
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+#catalog .section-head { align-items: end; margin-bottom: 24px; }
+.source-index-feature { padding: clamp(20px,4vw,36px); border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--sheet); }
+.source-index-feature h2 { margin: 0; }
+.source-index-feature p:not(.atlas-kicker) { color: var(--muted); }
+.source-index-list { display: grid; gap: 28px; margin-top: 32px; }
+.source-index-group h2 { margin: 0; padding-bottom: 8px; color: var(--tone); font-size: 15px; }
+.source-index-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: baseline; gap: 8px 24px; padding: 14px 0; text-decoration: none; border-top: 1px solid var(--line); }
+.source-index-entry:hover strong { color: var(--tone); }
+.source-index-entry span { color: var(--muted); }
+.study-header { border-color: var(--line); }
+.study-answer { color: var(--muted); }
+@media (max-width: 850px) {
+  .hero { gap: 24px; }
+  .field-guide { padding-inline: 14px; }
+}
+@media (max-width: 680px) {
+  .masthead { padding: 10px 0 8px; }
+  .masthead nav { order: 3; width: 100%; justify-content: space-between; }
+  .masthead nav a { padding: 5px 7px; font-size: 12px; }
+  .hero { grid-template-columns: minmax(0,1fr); }
+  .hero h1 { font-size: clamp(42px, 10vw, 68px); }
+  .field-guide-grid { grid-template-columns: 1fr; }
+  .field-guide, .field-guide:first-child { padding: 16px 0; }
+  .field-guide + .field-guide { border-left: 0; border-top: 1px solid var(--line); }
+  .source-index-entry { grid-template-columns: minmax(0,1fr) auto; }
+  .source-index-entry span:first-of-type { grid-column: 1; grid-row: 2; }
+  .source-index-entry span:last-child { grid-column: 2; grid-row: 1; }
+}
+
+.project-category { margin: 18px 0 0; color: var(--tone); font-size: 16px; }

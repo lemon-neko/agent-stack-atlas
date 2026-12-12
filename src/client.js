@@ -22,6 +22,13 @@
   const chapterArchitectureTitle = "模块职责与代码结构";
   let activeModule = modules[0].key;
   let activeChapter;
+  let activePage;
+  const pages = {
+    overview: [byId("overview-page"), "hero-title"],
+    explorer: [byId("stack-map"), "explorer-title"],
+    catalog: [byId("catalog"), "catalog-title"],
+    source: [byId("source-lab"), "source-index-title"],
+  };
 
   function node(tag, label, className) {
     const element = document.createElement(tag);
@@ -123,6 +130,37 @@
     shelf.append(section);
   }
 
+
+  function renderSourceIndex() {
+    const index = byId("source-index");
+    if (sourceLab) {
+      const featured = node("article", undefined, "source-index-feature");
+      featured.append(
+        node("p", "PYTORCH SOURCE LAB", "atlas-kicker"),
+        node("h2", sourceLab.recommendation.title),
+        node("p", sourceLab.recommendation.description),
+        link("打开学习路线 →", sourceLabPath, "primary"),
+      );
+      index.append(featured);
+    }
+    const list = node("div", undefined, "source-index-list");
+    for (const module of modules) {
+      const group = node("section", undefined, "source-index-group");
+      group.dataset.module = module.key;
+      group.append(node("h2", categoryLabels[module.key]));
+      for (const [id, chapter] of Object.entries(chapters)) {
+        const project = projectsById.get(id);
+        if (project.module !== module.key) continue;
+        const entry = link(undefined, "#study/" + id + (chapter.architecture ? "/architecture" : ""), "source-index-entry");
+        const arrow = node("span", "↗");
+        arrow.setAttribute("aria-hidden", "true");
+        entry.append(node("strong", project.name), node("span", chapter.question), arrow);
+        group.append(entry);
+      }
+      list.append(group);
+    }
+    index.append(list);
+  }
 
   function readingTable(caption, columns, rows) {
     const scroll = node("div", undefined, "table-scroll reading-table");
@@ -495,8 +533,19 @@
     reader.replaceChildren(header, layout);
   }
 
-  function renderStudyLocation() {
-    const { projectId: id, section, lab: labView, chapter: labChapter } = parseStudyRoute(location.hash, sourceLab) ?? {};
+  function renderLocation({ type } = {}) {
+    const hash = location.hash;
+    const page = atlasPageForHash(hash);
+    const domain = atlasDomainForHash(hash);
+    const pageChanged = activePage !== page;
+    activePage = page;
+    home.dataset.page = page;
+    for (const entry of document.querySelectorAll(".masthead [data-page]")) {
+      if (entry.dataset.page === page) entry.setAttribute("aria-current", "page");
+      else entry.removeAttribute("aria-current");
+    }
+    if (page !== "explorer") explorer.pause();
+    const { projectId: id, section, lab: labView, chapter: labChapter } = parseStudyRoute(hash, sourceLab) ?? {};
     const project = projectsById.get(id);
     const chapter = chapters[id];
     if (project && chapter) {
@@ -513,7 +562,6 @@
         else buildChapter(project, chapter);
       }
       activeChapter = readerKey;
-      explorer.pause();
       home.hidden = true;
       reader.hidden = false;
       const firstSection = chapter.architecture ? "architecture" : chapter.start ? "start" : "step-1";
@@ -536,10 +584,20 @@
       activeChapter = undefined;
       home.hidden = false;
       reader.hidden = true;
-      byId("skip-link").href = "#catalog";
-      byId("skip-link").textContent = "跳到项目目录";
-      document.title = "Agent Stack Atlas";
-      if (location.hash === "#compare-engines" && research?.comparison) {
+      for (const [key, [view]] of Object.entries(pages)) view.hidden = key !== page;
+      byId("patterns").hidden = page !== "overview";
+      const [, titleId] = pages[page];
+      const title = byId(titleId);
+      byId("skip-link").href = "#" + titleId;
+      byId("skip-link").textContent = "跳到正文";
+      document.title = page === "overview" ? "Agent Stack Atlas" :
+        { explorer: "架构探索器", catalog: "开源项目目录", source: "源码实验室" }[page] + " · Agent Stack Atlas";
+      if (page === "explorer" && domain) explorer.openDomain(domain);
+      if (page === "catalog" && domain) {
+        search.value = "";
+        chooseModule(domain);
+      }
+      if (hash === "#compare-engines" && research?.comparison) {
         if (activeModule !== "inference" || search.value.trim()) {
           search.value = "";
           chooseModule("inference");
@@ -548,9 +606,11 @@
         compare.open = true;
         compare.querySelector("summary").focus({ preventScroll: true });
         compare.scrollIntoView();
-      } else if (returning) {
-        const destination = ["#catalog", "#patterns", "#stack-map"].includes(location.hash) ? location.hash.slice(1) : "top";
-        byId(destination).scrollIntoView();
+      } else if (hash === "#patterns") {
+        byId("patterns").scrollIntoView();
+      } else if (pageChanged || returning || domain) {
+        if (type === "hashchange") title.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
       }
     }
     updateComparison();
@@ -722,6 +782,10 @@
       entry.addEventListener("click", (event) => {
         event.preventDefault();
         dialog.close();
+        if (activePage !== "explorer") {
+          history.pushState(null, "", "#stack-map");
+          renderLocation({ type: "hashchange" });
+        }
         explorer.openTopic(topic.id);
       });
       sources.append(entry);
@@ -779,10 +843,11 @@
     return article;
   }
 
-  function groupSection(module, matching) {
+  function groupSection(module, matching, showCategory) {
     const section = node("section", undefined, "project-group");
     section.dataset.module = module.key;
     section.setAttribute("aria-label", categoryLabels[module.key] + "项目列表");
+    if (showCategory) section.append(node("h2", categoryLabels[module.key], "project-category"));
     for (const [label, ids] of projectGroups[module.key]) {
       const filtered = ids.filter((id) => matching.has(id));
       if (!filtered.length) continue;
@@ -797,14 +862,15 @@
 
   function renderProjects() {
     explorer.previewProject();
-    const visible = getVisibleProjects(projects, activeModule, search.value);
-    const module = modulesByKey.get(activeModule);
-    const total = projects.filter((project) => project.module === activeModule).length;
     const hasQuery = Boolean(search.value.trim());
-    byId("count").textContent = hasQuery ? visible.length + " / " + total + " 个项目" : total + " 个项目";
+    const visible = getVisibleProjects(projects, hasQuery ? null : activeModule, search.value);
+    byId("count").textContent = hasQuery ? "跨分类 · " + visible.length + " 个项目" : visible.length + " 个项目";
     byId("reading-shelf").hidden = hasQuery;
     if (visible.length) {
-      projectList.replaceChildren(groupSection(module, new Set(visible.map((project) => project.id))));
+      const matching = new Set(visible.map((project) => project.id));
+      const groups = hasQuery ? modules.filter(({ key }) => visible.some(({ module }) => module === key)) :
+        [modulesByKey.get(activeModule)];
+      projectList.replaceChildren(...groups.map((module) => groupSection(module, matching, hasQuery)));
     } else {
       const empty = node("div", undefined, "empty");
       const reset = button("清除搜索");
@@ -872,7 +938,7 @@
     const filter = button(categoryLabels[module.key]);
     filter.dataset.module = module.key;
     filter.addEventListener("click", () => {
-      if (module.key !== activeModule) search.value = "";
+      search.value = "";
       chooseModule(module.key);
     });
     filters.append(filter);
@@ -894,14 +960,19 @@
   const explorer = initExplorer({
     projects,
     showProject,
-    openCatalog: (key) => {
-      search.value = "";
-      chooseModule(key);
-      filters.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
-    },
+    openCatalog: (key) => { location.hash = "#catalog/" + key; },
   });
   chooseModule(activeModule);
-  window.addEventListener("hashchange", renderStudyLocation);
+  window.addEventListener("hashchange", renderLocation);
+  byId("skip-link").addEventListener("click", (event) => {
+    const target = byId(event.currentTarget.hash.slice(1));
+    if (!target) return;
+    event.preventDefault();
+    target.tabIndex = -1;
+    target.focus();
+    target.scrollIntoView({ block: "start" });
+  });
   if (sourceLab) renderSourceLabRecommendation(byId("source-lab-recommendation"), sourceLab);
-  renderStudyLocation();
+  renderSourceIndex();
+  renderLocation();
 })();

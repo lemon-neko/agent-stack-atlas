@@ -230,8 +230,11 @@ function initExplorer({ projects, showProject, openCatalog }) {
       links.append(atlasButton(project.name, () => showProject(project)));
     }
     const catalog = atlasElement("a", "浏览该分类");
-    catalog.href = "#catalog";
-    catalog.addEventListener("click", () => openCatalog(node.domain));
+    catalog.href = "#catalog/" + node.domain;
+    catalog.addEventListener("click", (event) => {
+      event.preventDefault();
+      openCatalog(node.domain);
+    });
     links.append(catalog);
     detail.append(links);
   }
@@ -393,6 +396,7 @@ function initExplorer({ projects, showProject, openCatalog }) {
   return {
     pause,
     openTopic,
+    openDomain: (id) => navigate(id),
     previewProject(project) {
       projectPreview = project;
       paintProject();
